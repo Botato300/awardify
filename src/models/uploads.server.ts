@@ -31,7 +31,7 @@ export function insertVideoUpload(
 		FROM nominees
 		JOIN categories ON categories.id = nominees.category_id
 		JOIN awards ON awards.id = categories.award_id
-		WHERE nominees.id = ? AND awards.owner_user_id = ?
+		WHERE nominees.id = ? AND awards.owner_user_id = ? AND awards.status IN ('draft', 'closed')
 	`).run(id, userId, expectedSize, chunkCount, now, now, nomineeId, userId);
 
 	return result.changes === 1;
@@ -108,6 +108,17 @@ export function saveUploadedVideo(
 	video: Video & { nominee_id: string }
 ): Pick<Video, "id" | "mime_type">[] {
 	const save = database.transaction(() => {
+		const upload = database.prepare(`
+			SELECT video_uploads.id
+			FROM video_uploads
+			JOIN nominees ON nominees.id = video_uploads.nominee_id
+			JOIN categories ON categories.id = nominees.category_id
+			JOIN awards ON awards.id = categories.award_id
+			WHERE video_uploads.id = ? AND video_uploads.user_id = ? AND awards.status IN ('draft', 'closed')
+		`).get(uploadId, userId);
+		if (!upload)
+			throw new Error("Upload session no longer exists");
+
 		const previousVideos = database.prepare(`
 			SELECT id, mime_type
 			FROM videos

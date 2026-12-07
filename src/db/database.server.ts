@@ -89,6 +89,25 @@ database.exec(`
 	) STRICT;
 `);
 
+const awardColumns = database.pragma("table_info(awards)") as { name: string }[];
+if (!awardColumns.some((column) => column.name === "status"))
+	database.exec("ALTER TABLE awards ADD COLUMN status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'open', 'closed'))");
+if (!awardColumns.some((column) => column.name === "public_token"))
+	database.exec("ALTER TABLE awards ADD COLUMN public_token TEXT");
+
+database.exec(`
+	CREATE UNIQUE INDEX IF NOT EXISTS awards_public_token_idx ON awards(public_token);
+	CREATE TABLE IF NOT EXISTS votes (
+		award_id TEXT NOT NULL REFERENCES awards(id) ON DELETE CASCADE,
+		category_id TEXT NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+		nominee_id TEXT NOT NULL REFERENCES nominees(id) ON DELETE CASCADE,
+		voter_token_hash TEXT NOT NULL,
+		created_at INTEGER NOT NULL,
+		PRIMARY KEY (award_id, voter_token_hash, category_id)
+	) STRICT;
+	CREATE INDEX IF NOT EXISTS votes_award_category_idx ON votes(award_id, category_id);
+`);
+
 const removeOriginalNameColumns = database.transaction(() => {
 	for (const table of ["videos", "video_uploads"]) {
 		const columns = database.pragma(`table_info(${table})`) as { name: string }[];

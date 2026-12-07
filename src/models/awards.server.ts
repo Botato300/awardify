@@ -1,9 +1,23 @@
-import type { Award, AwardManagement, Category, Nominee, Video } from "./award";
+import type { Award, AwardManagement, Category, Nominee, PublicAward, Video } from "./award";
 import database from "../db/database.server.ts";
+
+function hasCategoryWithFewerThanTwoNominees(awardId: string): boolean {
+	const category = database.prepare(`
+		SELECT categories.id
+		FROM categories
+		LEFT JOIN nominees ON nominees.category_id = categories.id
+		WHERE categories.award_id = ?
+		GROUP BY categories.id
+		HAVING COUNT(nominees.id) < 2
+		LIMIT 1
+	`).get(awardId);
+
+	return Boolean(category);
+}
 
 export function listAwards(userId: number): Award[] {
 	return database.prepare(`
-		SELECT id, name, created_at
+		SELECT id, name, created_at, status, public_token
 		FROM awards
 		WHERE owner_user_id = ?
 		ORDER BY created_at DESC
@@ -72,7 +86,7 @@ export function deleteAward(
 
 export function findAward(userId: number, awardId: string): AwardManagement | null {
 	const award = database.prepare(`
-		SELECT id, name, created_at
+		SELECT id, name, created_at, status, public_token
 		FROM awards
 		WHERE id = ? AND owner_user_id = ?
 	`).get(awardId, userId) as Award | undefined;
@@ -119,7 +133,7 @@ export function insertCategory(id: string, userId: number, awardId: string, name
 		INSERT INTO categories (id, award_id, name, created_at)
 		SELECT ?, awards.id, ?, ?
 		FROM awards
-		WHERE awards.id = ? AND awards.owner_user_id = ?
+		WHERE awards.id = ? AND awards.owner_user_id = ? AND awards.status IN ('draft', 'closed')
 	`).run(id, name, createdAt, awardId, userId);
 	return result.changes === 1;
 }
@@ -131,7 +145,7 @@ export function updateCategory(userId: number, awardId: string, categoryId: stri
 		WHERE id = ? AND award_id IN (
 			SELECT awards.id
 			FROM awards
-			WHERE awards.id = ? AND awards.owner_user_id = ?
+			WHERE awards.id = ? AND awards.owner_user_id = ? AND awards.status IN ('draft', 'closed')
 		)
 	`).run(name, categoryId, awardId, userId);
 	return result.changes === 1;
@@ -149,7 +163,7 @@ export function insertNominee(
 		SELECT ?, categories.id, ?, ?
 		FROM categories
 		JOIN awards ON awards.id = categories.award_id
-		WHERE categories.id = ? AND awards.owner_user_id = ?
+		WHERE categories.id = ? AND awards.owner_user_id = ? AND awards.status IN ('draft', 'closed')
 	`).run(id, name, createdAt, categoryId, userId);
 	return result.changes === 1;
 }
@@ -162,7 +176,7 @@ export function updateNominee(userId: number, awardId: string, nomineeId: string
 			SELECT categories.id
 			FROM categories
 			JOIN awards ON awards.id = categories.award_id
-			WHERE awards.id = ? AND awards.owner_user_id = ?
+			WHERE awards.id = ? AND awards.owner_user_id = ? AND awards.status IN ('draft', 'closed')
 		)
 	`).run(name, nomineeId, awardId, userId);
 	return result.changes === 1;
@@ -178,7 +192,7 @@ export function deleteCategory(
 			SELECT categories.id
 			FROM categories
 			JOIN awards ON awards.id = categories.award_id
-			WHERE categories.id = ? AND awards.id = ? AND awards.owner_user_id = ?
+			WHERE categories.id = ? AND awards.id = ? AND awards.owner_user_id = ? AND awards.status IN ('draft', 'closed')
 		`).get(categoryId, awardId, userId);
 
 		if (!category)
@@ -223,7 +237,7 @@ export function deleteNominee(
 			FROM nominees
 			JOIN categories ON categories.id = nominees.category_id
 			JOIN awards ON awards.id = categories.award_id
-			WHERE nominees.id = ? AND awards.id = ? AND awards.owner_user_id = ?
+			WHERE nominees.id = ? AND awards.id = ? AND awards.owner_user_id = ? AND awards.status IN ('draft', 'closed')
 		`).get(nomineeId, awardId, userId);
 
 		if (!nominee)
@@ -246,4 +260,188 @@ export function deleteNominee(
 	});
 
 	return remove.immediate();
+}
+
+export function publishAward(userId: number, awardId: string, publicToken: string): "not-found" | "incomplete" | "pending-upload" | "published" {
+	const publish = database.transaction(() => {
+		const award = database.prepare(`
+			SELECT id, status FROM awards WHERE id = ? AND owner_user_id = ?
+		`).get(awardId, userId) as { id: string; status: Award["status"] } | undefined;
+		if (!award || award.status !== "draft")
+			return "not-found" as const;
+
+		const categoryCount = database.prepare(`
+			SELECT COUNT(*) AS count FROM categories WHERE award_id = ?
+		`).get(awardId) as { count: number };
+		if (categoryCount.count === 0 || hasCategoryWithFewerThanTwoNominees(awardId))
+			return "incomplete" as const;
+
+		const pendingUpload = database.prepare(`
+			SELECT video_uploads.id
+			FROM video_uploads
+			JOIN nominees ON nominees.id = video_uploads.nominee_id
+			JOIN categories ON categories.id = nominees.category_id
+			WHERE categories.award_id = ?
+			LIMIT 1
+		`).get(awardId);
+		if (pendingUpload)
+			return "pending-upload" as const;
+
+		database.prepare(`
+			UPDATE awards SET status = 'open', public_token = ?
+			WHERE id = ? AND owner_user_id = ? AND status = 'draft'
+		`).run(publicToken, awardId, userId);
+		return "published" as const;
+	});
+
+	return publish.immediate();
+}
+
+export function closeAward(userId: number, awardId: string): boolean {
+	const result = database.prepare(`
+		UPDATE awards SET status = 'closed'
+		WHERE id = ? AND owner_user_id = ? AND status = 'open'
+	`).run(awardId, userId);
+	return result.changes === 1;
+}
+
+export function reopenAward(userId: number, awardId: string): boolean | "incomplete" | "pending-upload" {
+	const reopen = database.transaction(() => {
+		const award = database.prepare(`
+			SELECT id FROM awards
+			WHERE id = ? AND owner_user_id = ? AND status = 'closed'
+		`).get(awardId, userId) as { id: string } | undefined;
+
+		if (!award)
+			return false;
+
+		const categoryCount = database.prepare(`
+			SELECT COUNT(*) AS count FROM categories WHERE award_id = ?
+		`).get(award.id) as { count: number };
+
+		if (categoryCount.count === 0 || hasCategoryWithFewerThanTwoNominees(award.id))
+			return "incomplete" as const;
+
+		const pendingUpload = database.prepare(`
+			SELECT video_uploads.id
+			FROM video_uploads
+			JOIN nominees ON nominees.id = video_uploads.nominee_id
+			JOIN categories ON categories.id = nominees.category_id
+			WHERE categories.award_id = ?
+			LIMIT 1
+		`).get(award.id);
+		if (pendingUpload)
+			return "pending-upload" as const;
+
+		database.prepare("DELETE FROM votes WHERE award_id = ?").run(award.id);
+		const result = database.prepare(`
+			UPDATE awards SET status = 'open'
+			WHERE id = ? AND owner_user_id = ? AND status = 'closed'
+		`).run(award.id, userId);
+		if (result.changes !== 1)
+			throw new Error("Award changed while reopening voting");
+
+		return true;
+	});
+
+	return reopen.immediate();
+}
+
+export function getPublicAward(publicToken: string): PublicAward | null {
+	const award = database.prepare(`
+		SELECT name, status FROM awards
+		WHERE public_token = ? AND status IN ('open', 'closed')
+	`).get(publicToken) as Pick<PublicAward, "name" | "status"> | undefined;
+	if (!award)
+		return null;
+
+	const categories = database.prepare(`
+		SELECT id, name, created_at FROM categories
+		WHERE award_id = (SELECT id FROM awards WHERE public_token = ?)
+		ORDER BY created_at
+	`).all(publicToken) as Category[];
+
+	return {
+		...award,
+		categories: categories.map((category) => ({
+			...category,
+			nominees: (database.prepare(`
+				SELECT id, name, created_at FROM nominees
+				WHERE category_id = ? ORDER BY created_at
+			`).all(category.id) as Nominee[]).map((nominee) => ({
+				...nominee,
+				videos: database.prepare(`
+					SELECT id, mime_type, size_bytes, created_at FROM videos
+					WHERE nominee_id = ? ORDER BY created_at
+				`).all(nominee.id) as Video[]
+			}))
+		}))
+	};
+}
+
+export function hasVoterSubmitted(publicToken: string, voterTokenHash: string): boolean {
+	const result = database.prepare(`
+		SELECT 1 FROM votes
+		JOIN awards ON awards.id = votes.award_id
+		WHERE awards.public_token = ? AND votes.voter_token_hash = ?
+		LIMIT 1
+	`).get(publicToken, voterTokenHash);
+	return Boolean(result);
+}
+
+export function saveBallot(
+	publicToken: string,
+	voterTokenHash: string,
+	votes: { categoryId: string; nomineeId: string }[],
+	createdAt: number
+): "closed" | "invalid" | "already-voted" | "saved" {
+	const save = database.transaction(() => {
+		const award = database.prepare(`
+			SELECT id FROM awards WHERE public_token = ? AND status = 'open'
+		`).get(publicToken) as { id: string } | undefined;
+		if (!award)
+			return "closed" as const;
+
+		const categories = database.prepare(`
+			SELECT categories.id FROM categories WHERE categories.award_id = ?
+		`).all(award.id) as { id: string }[];
+		if (categories.length === 0 || votes.length !== categories.length || new Set(votes.map((vote) => vote.categoryId)).size !== categories.length)
+			return "invalid" as const;
+
+		const validVote = database.prepare(`
+			SELECT nominees.id FROM nominees
+			JOIN categories ON categories.id = nominees.category_id
+			WHERE categories.id = ? AND categories.award_id = ? AND nominees.id = ?
+		`);
+		if (votes.some((vote) => !validVote.get(vote.categoryId, award.id, vote.nomineeId)))
+			return "invalid" as const;
+
+		const existingVote = database.prepare(`
+			SELECT 1 FROM votes WHERE award_id = ? AND voter_token_hash = ? LIMIT 1
+		`).get(award.id, voterTokenHash);
+		if (existingVote)
+			return "already-voted" as const;
+
+		const insertVote = database.prepare(`
+			INSERT INTO votes (award_id, category_id, nominee_id, voter_token_hash, created_at)
+			VALUES (?, ?, ?, ?, ?)
+		`);
+		for (const vote of votes)
+			insertVote.run(award.id, vote.categoryId, vote.nomineeId, voterTokenHash, createdAt);
+
+		return "saved" as const;
+	});
+
+	return save.immediate();
+}
+
+export function findPublicVideo(videoId: string): (Video & { nominee_id: string }) | undefined {
+	return database.prepare(`
+		SELECT videos.id, videos.nominee_id, videos.mime_type, videos.size_bytes, videos.created_at
+		FROM videos
+		JOIN nominees ON nominees.id = videos.nominee_id
+		JOIN categories ON categories.id = nominees.category_id
+		JOIN awards ON awards.id = categories.award_id
+		WHERE videos.id = ? AND awards.status IN ('open', 'closed')
+	`).get(videoId) as (Video & { nominee_id: string }) | undefined;
 }

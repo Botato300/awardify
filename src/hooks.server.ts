@@ -12,14 +12,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const pathname = event.url.pathname;
 	const isAwardManagementRequest = pathname.startsWith("/awards/");
 	const isUploadApiRequest = pathname === "/api/uploads" || pathname.startsWith("/api/uploads/");
-	const isVideoRequest = pathname.startsWith("/media/");
 
 	if (!event.locals.user) {
 		if (isUploadApiRequest)
 			return Response.json({ message: "Inicia sesión para continuar." }, { status: 401 });
-
-		if (isVideoRequest)
-			return new Response("Not found", { status: 404 });
 
 		if (pathname === "/" || isAwardManagementRequest)
 			redirect(303, "/login");

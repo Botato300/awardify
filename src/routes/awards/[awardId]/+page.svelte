@@ -14,6 +14,7 @@
 	import EditNomineeDialog from "../../../components/EditNomineeDialog.svelte";
 	import AddNomineeDialog from "../../../components/AddNomineeDialog.svelte";
 	import VideoUploader from "../../../components/VideoUploader.svelte";
+	import ToastNotification from "../../../components/ToastNotification.svelte";
 
 	type ManagedNominee = Nominee & { videos: Video[] };
 	type PendingNominee = { categoryId: string; nominee: Nominee; file: File };
@@ -24,6 +25,10 @@
 	let { data, form }: PageProps = $props();
 	let deleteDialog: HTMLDialogElement;
 	let deleteCategoryDialog: HTMLDialogElement;
+	let publishDialog: HTMLDialogElement;
+	let closeVotingDialog: HTMLDialogElement;
+	let reopenVotingDialog: HTMLDialogElement;
+	let toastNotification: ToastNotification;
 	let categoryNameInput = $state<HTMLInputElement | undefined>(undefined);
 	let nomineeToDelete = $state<{ id: string; name: string } | null>(null);
 	let categoryToDelete = $state<{ id: string; name: string } | null>(null);
@@ -35,6 +40,23 @@
 	let pendingVideoReplacements = $state<PendingVideoReplacement[]>([]);
 	let nomineeNameOverrides = $state<Record<string, string>>({});
 	let uploadingNomineeIds = $state<string[]>([]);
+	let isDraft = $derived(data.award.status === "draft");
+	let canEditContents = $derived(data.award.status !== "open");
+	let canPublish = $derived(
+		data.award.categories.length > 0 && data.award.categories.every((category) => category.nominees.length >= 2) && uploadingNomineeIds.length === 0,
+	);
+	let nomineeCount = $derived(data.award.categories.reduce((count, category) => count + category.nominees.length, 0));
+
+	async function copyPublicLink(): Promise<void> {
+		if (!data.publicUrl) return;
+
+		try {
+			await navigator.clipboard.writeText(data.publicUrl);
+			toastNotification.success("Enlace copiado");
+		} catch {
+			toastNotification.error("No se pudo copiar el enlace");
+		}
+	}
 
 	function confirmDeleteNominee(nominee: { id: string; name: string }): void {
 		nomineeToDelete = nominee;
@@ -150,21 +172,81 @@
 		<ArrowLeftIcon size="1rem" />
 		Ir atrás
 	</a>
-	<h1 class="mt-4 truncate text-3xl font-bold">{data.award.name}</h1>
+	<div class="mt-4 flex flex-wrap items-center justify-between gap-4">
+		<h1 class="min-w-0 flex-1 truncate text-3xl font-bold">{data.award.name}</h1>
+		<span class="badge {data.award.status === 'open' ? 'badge-success' : 'badge-info'}">
+			{data.award.status === "open" ? "Votación abierta" : data.award.status === "closed" ? "Votación cerrada" : "Sin publicar"}
+		</span>
+	</div>
+
+	{#if isDraft}
+		<section class="card mt-6 border border-base-300 bg-base-100 shadow-sm" aria-labelledby="publication-title">
+			<div class="card-body gap-3 sm:flex-row sm:items-center sm:justify-between">
+				<div>
+					<h2 id="publication-title" class="card-title">Publica tu award</h2>
+					<p class="text-sm text-base-content/70">Publica tu award para que la gente pueda votar.</p>
+					{#if !canPublish}
+						<p class="mt-2 text-sm text-warning" role="status">
+							{#if uploadingNomineeIds.length > 0}
+								Espera a que terminen las subidas de video.
+							{:else if data.award.categories.length === 0}
+								Crea al menos una categoría con dos nominados para publicar.
+							{:else}
+								Agrega al menos dos nominados a cada categoría para publicar.
+							{/if}
+						</p>
+					{/if}
+					{#if form?.publishMessage}
+						<p class="mt-2 text-sm text-error" role="alert">{form.publishMessage}</p>
+					{/if}
+				</div>
+				<button class="btn btn-primary shrink-0" type="button" disabled={!canPublish} onclick={() => publishDialog.showModal()}> Publicar award </button>
+			</div>
+		</section>
+	{:else}
+		<section class="card mt-6 border border-base-300 bg-base-100 shadow-sm" aria-labelledby="public-link-title">
+			<div class="card-body gap-4 sm:flex-row sm:items-center sm:justify-between">
+				<div class="min-w-0">
+					<h2 id="public-link-title" class="card-title">{data.award.status === "open" ? "Comparte la votación" : "Enlace del award"}</h2>
+
+					{#if data.publicUrl}
+						<a class="break-all text-sm link" target="_blank" href={data.publicUrl}>{data.publicUrl}</a>
+					{/if}
+
+					{#if form?.closeMessage}<p class="text-sm text-error" role="alert">{form.closeMessage}</p>{/if}
+					{#if form?.reopenMessage}<p class="text-sm text-error" role="alert">{form.reopenMessage}</p>{/if}
+
+					{#if data.award.status === "open"}
+						<p class="text-sm text-base-content/70">Las categorías y los nominados están bloqueados mientras la publicación está abierta.</p>
+					{/if}
+				</div>
+				<div class="flex shrink-0 flex-wrap gap-2">
+					<button class="btn btn-outline" type="button" onclick={copyPublicLink}>Copiar enlace</button>
+					{#if data.award.status === "open"}
+						<button class="btn btn-error btn-outline" type="button" onclick={() => closeVotingDialog.showModal()}>Cerrar votación</button>
+					{:else}
+						<button class="btn btn-primary" type="button" onclick={() => reopenVotingDialog.showModal()}>Reabrir votación</button>
+					{/if}
+				</div>
+			</div>
+		</section>
+	{/if}
 
 	{#if form?.message}
 		<p class="alert alert-error mt-6" role="alert">{form.message}</p>
 	{/if}
 
-	<form method="POST" action="?/createCategory" use:enhance class="card mt-8 border border-base-300 bg-base-100 shadow-sm">
-		<div class="card-body gap-4">
-			<h2 class="card-title">Crear categoría</h2>
-			<div class="flex flex-col gap-3 sm:flex-row">
-				<input class="input input-bordered w-full" type="text" name="name" placeholder="Nombre de la categoría" required maxlength="100" />
-				<button class="btn btn-primary sm:w-auto" type="submit">Crear categoría</button>
+	{#if canEditContents}
+		<form method="POST" action="?/createCategory" use:enhance class="card mt-8 border border-base-300 bg-base-100 shadow-sm">
+			<div class="card-body gap-4">
+				<h2 class="card-title">Crear categoría</h2>
+				<div class="flex flex-col gap-3 sm:flex-row">
+					<input class="input input-bordered w-full" type="text" name="name" placeholder="Nombre de la categoría" required maxlength="100" />
+					<button class="btn btn-primary sm:w-auto" type="submit">Crear categoría</button>
+				</div>
 			</div>
-		</div>
-	</form>
+		</form>
+	{/if}
 
 	{#if data.award.categories.length === 0}
 		<div class="card mt-8 border border-base-300 bg-base-100 shadow-sm">
@@ -181,7 +263,7 @@
 				<section class="card min-w-0 w-full border border-base-300 bg-base-100 shadow-sm">
 					<div class="card-body min-w-0 gap-5">
 						<div class="flex flex-wrap items-center justify-between gap-4">
-							{#if categoryToEdit === category.id}
+							{#if canEditContents && categoryToEdit === category.id}
 								<form method="POST" action="?/editCategory" use:enhance={enhanceCategoryEdit} class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
 									<input type="hidden" name="categoryId" value={category.id} />
 									<label class="sr-only" for={`category-name-${category.id}`}>Nombre de la categoría</label>
@@ -209,41 +291,43 @@
 								</div>
 							{/if}
 							<div class="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
-								<AddNomineeDialog {category} onCreated={(nominee, file) => addPendingNominee(category.id, nominee, file)} />
-								<Dropdown label={`Opciones de la categoría ${categoryNameOverrides[category.id] ?? category.name}`}>
-									{#snippet trigger()}
-										<DotsThreeVerticalIcon size="1.3rem" weight="bold" />
-									{/snippet}
-									{#snippet menu(close)}
-										<li>
-											<button
-												type="button"
-												onclick={() => {
-													close();
-													startEditingCategory(category.id, categoryNameOverrides[category.id] ?? category.name);
-												}}
-												class="p-2"
-											>
-												<PencilSimpleIcon size="1rem" />
-												Cambiar nombre
-											</button>
-										</li>
-										<li>
-											<button
-												class="text-error p-2"
-												type="button"
-												disabled={isCategoryUploading}
-												onclick={() => {
-													close();
-													confirmDeleteCategory(category);
-												}}
-											>
-												<TrashIcon size="1rem" />
-												Eliminar categoría
-											</button>
-										</li>
-									{/snippet}
-								</Dropdown>
+								{#if canEditContents}
+									<AddNomineeDialog {category} onCreated={(nominee, file) => addPendingNominee(category.id, nominee, file)} />
+									<Dropdown label={`Opciones de la categoría ${categoryNameOverrides[category.id] ?? category.name}`}>
+										{#snippet trigger()}
+											<DotsThreeVerticalIcon size="1.3rem" weight="bold" />
+										{/snippet}
+										{#snippet menu(close)}
+											<li>
+												<button
+													type="button"
+													onclick={() => {
+														close();
+														startEditingCategory(category.id, categoryNameOverrides[category.id] ?? category.name);
+													}}
+													class="p-2"
+												>
+													<PencilSimpleIcon size="1rem" />
+													Cambiar nombre
+												</button>
+											</li>
+											<li>
+												<button
+													class="text-error p-2"
+													type="button"
+													disabled={isCategoryUploading}
+													onclick={() => {
+														close();
+														confirmDeleteCategory(category);
+													}}
+												>
+													<TrashIcon size="1rem" />
+													Eliminar categoría
+												</button>
+											</li>
+										{/snippet}
+									</Dropdown>
+								{/if}
 							</div>
 							{#if isCategoryUploading}
 								<p class="w-full text-right text-sm text-gray-500">Espera a que termine la subida para eliminar la categoría.</p>
@@ -263,13 +347,13 @@
 													{category}
 													{nominee}
 													videos={nominee.videos}
-													disabled={uploadingNomineeIds.includes(nominee.id)}
+													disabled={!canEditContents || uploadingNomineeIds.includes(nominee.id)}
 													onEdited={updateNominee}
 												/>
 												<button
 													class="btn btn-ghost btn-sm shrink-0 text-error"
 													type="button"
-													disabled={uploadingNomineeIds.includes(nominee.id)}
+													disabled={!canEditContents || uploadingNomineeIds.includes(nominee.id)}
 													aria-label={`Eliminar nominado ${nominee.name}`}
 													onclick={() => confirmDeleteNominee(nominee)}
 												>
@@ -279,7 +363,7 @@
 											<VideoUploader
 												nomineeId={nominee.id}
 												videos={nominee.videos}
-												initialFile={nominee.initialFile}
+												initialFile={canEditContents ? nominee.initialFile : null}
 												onUploadingChange={setNomineeUploading}
 												onInitialUploadFinished={finishInitialUpload}
 											/>
@@ -294,6 +378,47 @@
 		</div>
 	{/if}
 </section>
+
+<ToastNotification bind:this={toastNotification} />
+
+<dialog bind:this={publishDialog} class="modal" aria-labelledby="publish-award-title">
+	<div class="modal-box">
+		<h2 id="publish-award-title" class="text-lg font-bold">Publicar award</h2>
+		<p class="mt-2">Mientras la votación esté abierta, no podrás editar las categorías ni los nominados.</p>
+		{#if form?.publishMessage}<p class="alert alert-error mt-4" role="alert">{form.publishMessage}</p>{/if}
+		<div class="modal-action flex-wrap">
+			<form method="dialog"><button class="btn" type="submit">Cancelar</button></form>
+			<form method="POST" action="?/publish">
+				<button class="btn btn-primary" type="submit">Confirmar publicación</button>
+			</form>
+		</div>
+	</div>
+	<form method="dialog" class="modal-backdrop"><button aria-label="Cerrar diálogo">Cerrar</button></form>
+</dialog>
+
+<dialog bind:this={closeVotingDialog} class="modal" aria-labelledby="close-voting-title">
+	<div class="modal-box">
+		<h2 id="close-voting-title" class="text-lg font-bold">Cerrar votación</h2>
+		<p class="pt-4">Al cerrar, nadie podrá enviar nuevos votos.</p>
+		<div class="modal-action flex-wrap">
+			<form method="dialog"><button class="btn" type="submit">Seguir recibiendo votos</button></form>
+			<form method="POST" action="?/closeVoting"><button class="btn btn-error" type="submit">Cerrar votación</button></form>
+		</div>
+	</div>
+	<form method="dialog" class="modal-backdrop"><button aria-label="Cerrar diálogo">Cerrar</button></form>
+</dialog>
+
+<dialog bind:this={reopenVotingDialog} class="modal" aria-labelledby="reopen-voting-title">
+	<div class="modal-box">
+		<h2 id="reopen-voting-title" class="text-lg font-bold">Reabrir votación</h2>
+		<p class="pt-4">Al reabrir, se eliminarán todos los votos registrados y comenzará una nueva ronda desde cero.</p>
+		<div class="modal-action flex-wrap">
+			<form method="dialog"><button class="btn" type="submit">Cancelar</button></form>
+			<form method="POST" action="?/reopenVoting"><button class="btn btn-primary" type="submit">Borrar votos y reabrir</button></form>
+		</div>
+	</div>
+	<form method="dialog" class="modal-backdrop"><button aria-label="Cerrar diálogo">Cerrar</button></form>
+</dialog>
 
 <dialog bind:this={deleteCategoryDialog} class="modal" aria-labelledby="delete-category-title">
 	<div class="modal-box">

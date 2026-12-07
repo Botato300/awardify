@@ -1,19 +1,60 @@
-import { error, fail } from "@sveltejs/kit";
+import { error, fail, redirect } from "@sveltejs/kit";
 import type { Actions, PageServerLoad } from "./$types";
 import { findAward } from "../../../models/awards.server";
-import { AwardError, createCategory, createNominee, removeCategory, removeNominee, renameCategory, renameNominee } from "../../../services/awards.server";
+import { AwardError, closeManagedAward, createCategory, createNominee, publishManagedAward, removeCategory, removeNominee, renameCategory, renameNominee, reopenManagedAward } from "../../../services/awards.server";
 
-export const load: PageServerLoad = ({ locals, params }) => {
+export const load: PageServerLoad = ({ locals, params, url }) => {
 	const user = locals.user!;
 
 	const award = findAward(user.id, params.awardId);
 	if (!award)
 		error(404, "No se encontró el award.");
 
-	return { award };
+	const publicUrl = award.public_token ? new URL(`/vote/${award.public_token}`, url.origin).href : null;
+
+	return { award, publicUrl };
 };
 
 export const actions: Actions = {
+	publish: ({ locals, params }) => {
+		try {
+			publishManagedAward(locals.user!.id, params.awardId);
+		} catch (error) {
+			if (error instanceof AwardError)
+				return fail(400, { publishMessage: error.message });
+
+			console.error("Award publication failed:", error);
+			return fail(500, { publishMessage: "No se pudo publicar el award. Intenta de nuevo." });
+		}
+
+		redirect(303, `/awards/${params.awardId}`);
+	},
+	closeVoting: ({ locals, params }) => {
+		try {
+			closeManagedAward(locals.user!.id, params.awardId);
+		} catch (error) {
+			if (error instanceof AwardError)
+				return fail(400, { closeMessage: error.message });
+
+			console.error("Award closing failed:", error);
+			return fail(500, { closeMessage: "No se pudo cerrar la votación. Intenta de nuevo." });
+		}
+
+		redirect(303, `/awards/${params.awardId}`);
+	},
+	reopenVoting: ({ locals, params }) => {
+		try {
+			reopenManagedAward(locals.user!.id, params.awardId);
+		} catch (error) {
+			if (error instanceof AwardError)
+				return fail(400, { reopenMessage: error.message });
+
+			console.error("Award reopening failed:", error);
+			return fail(500, { reopenMessage: "No se pudo reabrir la votación. Intenta de nuevo." });
+		}
+
+		redirect(303, `/awards/${params.awardId}`);
+	},
 	createCategory: async ({ locals, params, request }) => {
 		const user = locals.user!;
 

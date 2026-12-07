@@ -2,6 +2,8 @@ export type Award = {
 	id: string;
 	name: string;
 	created_at: number;
+	status: "draft" | "open" | "closed";
+	public_token: string | null;
 };
 
 export type Category = {
@@ -24,6 +26,12 @@ export type Video = {
 };
 
 export type AwardManagement = Award & {
+	categories: (Category & {
+		nominees: (Nominee & { videos: Video[] })[];
+	})[];
+};
+
+export type PublicAward = Pick<Award, "name" | "status"> & {
 	categories: (Category & {
 		nominees: (Nominee & { videos: Video[] })[];
 	})[];

@@ -75,3 +75,8 @@ input:is(:autofill, :-webkit-autofill) {
     -webkit-text-fill-color: var(--color-base-content);
     caret-color: var(--color-base-content);
 }
+
+button:disabled {
+    pointer-events: auto;
+    cursor: not-allowed;
+}

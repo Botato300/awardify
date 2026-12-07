@@ -2,6 +2,7 @@ import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { Readable } from "node:stream";
 import type { RequestHandler } from "./$types";
+import { findPublicVideo } from "../../../models/awards.server";
 import { findVideoForOwner } from "../../../models/uploads.server";
 import { getVideoFilePath } from "../../../services/video-uploads.server";
 
@@ -29,9 +30,8 @@ function parseByteRange(value: string, size: number): ByteRange | null {
 }
 
 async function serveVideo(event: Parameters<RequestHandler>[0]): Promise<Response> {
-	const user = event.locals.user!;
-
-	const video = findVideoForOwner(user, event.params.videoId);
+	const video = (event.locals.user ? findVideoForOwner(event.locals.user, event.params.videoId) : undefined)
+		?? findPublicVideo(event.params.videoId);
 	if (!video)
 		return new Response("Not found", { status: 404 });
 
