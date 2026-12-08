@@ -241,7 +241,7 @@
 			<div class="card-body gap-4">
 				<h2 class="card-title">Crear categoría</h2>
 				<div class="flex flex-col gap-3 sm:flex-row">
-					<input class="input input-bordered w-full" type="text" name="name" placeholder="Nombre de la categoría" required maxlength="100" />
+					<input class="input input-bordered w-full" type="text" name="name" placeholder="Escribe el nombre de la categoría" required maxlength="100" />
 					<button class="btn btn-primary sm:w-auto" type="submit">Crear categoría</button>
 				</div>
 			</div>
@@ -266,7 +266,7 @@
 							{#if canEditContents && categoryToEdit === category.id}
 								<form method="POST" action="?/editCategory" use:enhance={enhanceCategoryEdit} class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
 									<input type="hidden" name="categoryId" value={category.id} />
-									<label class="sr-only" for={`category-name-${category.id}`}>Nombre de la categoría</label>
+									<label class="sr-only" for={`category-name-${category.id}`}>Escribe el nombre de la categoría</label>
 									<input
 										bind:this={categoryNameInput}
 										id={`category-name-${category.id}`}

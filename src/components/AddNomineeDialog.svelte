@@ -97,7 +97,7 @@
 <dialog bind:this={dialog} class="modal" aria-labelledby={`add-nominee-title-${category.id}`} onclose={resetForm}>
 	<div class="modal-box">
 		<h2 id={`add-nominee-title-${category.id}`} class="text-lg font-bold">Agregar nominado</h2>
-		<p class="mt-1 truncate text-sm text-gray-500">Categoría: {category.name}</p>
+		<p class="mt-1 truncate text-sm">Se agregará a la categoría <b>{category.name}</b></p>
 
 		{#if message}
 			<p class="alert alert-error mt-4" role="alert">{message}</p>
@@ -108,7 +108,15 @@
 			<input type="hidden" name="videoSelected" value={selectedVideo ? "true" : "false"} />
 			<label class="form-control w-full">
 				<span class="block mb-1">Nombre del nominado</span>
-				<input class="input input-bordered w-full" type="text" name="name" bind:value={nomineeName} required maxlength="100" />
+				<input
+					class="input input-bordered w-full"
+					type="text"
+					name="name"
+					placeholder="Escribe el nombre del nominado"
+					bind:value={nomineeName}
+					required
+					maxlength="100"
+				/>
 			</label>
 			<input bind:this={videoInput} class="hidden" type="file" name="video" accept="video/mp4,video/webm,.mp4,.webm" onchange={selectVideo} />
 			<div class="flex flex-col gap-2">
@@ -125,7 +133,6 @@
 						<video
 							class="aspect-video w-full rounded-box bg-black"
 							controls
-							muted
 							controlslist="nodownload noplaybackrate"
 							disablepictureinpicture
 							preload="metadata"
@@ -138,7 +145,9 @@
 			</div>
 			<div class="modal-action flex-wrap">
 				<button class="btn" type="button" onclick={() => dialog.close()}>Cancelar</button>
-				<button class="btn btn-primary" type="submit" disabled={!nomineeName.trim() || !selectedVideo || selectedVideo.size > MAX_VIDEO_SIZE}>Crear nominado</button>
+				<button class="btn btn-primary" type="submit" disabled={!nomineeName.trim() || !selectedVideo || selectedVideo.size > MAX_VIDEO_SIZE}>
+					Crear nominado
+				</button>
 			</div>
 		</form>
 	</div>

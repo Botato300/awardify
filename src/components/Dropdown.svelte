@@ -34,7 +34,7 @@
 		{@render trigger()}
 	</button>
 	{#if isOpen}
-		<ul class="menu dropdown-menu dropdown-content z-10 mt-2 w-48 rounded-box border border-base-content/20 bg-base-200 p-0 shadow-2xl">
+		<ul class="menu dropdown-menu dropdown-content z-10 mt-2 w-40 rounded-box border border-base-content/20 bg-base-200 p-0 shadow-2xl">
 			{@render menu(close)}
 		</ul>
 	{/if}

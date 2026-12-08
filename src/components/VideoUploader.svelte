@@ -147,7 +147,6 @@
 		<video
 			class="aspect-video w-full max-w-full rounded-box bg-black"
 			controls
-			muted
 			controlslist="nodownload noplaybackrate"
 			disablepictureinpicture
 			preload="metadata"
@@ -160,7 +159,6 @@
 			<video
 				class="aspect-video w-full max-w-full rounded-box bg-black"
 				controls
-				muted
 				controlslist="nodownload noplaybackrate"
 				disablepictureinpicture
 				preload="metadata"

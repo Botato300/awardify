@@ -1,14 +1,22 @@
 <script lang="ts">
 	import { enhance, type SubmitFunction } from "$app/forms";
+
+	import DotsThreeVerticalIcon from "phosphor-svelte/lib/DotsThreeVerticalIcon";
+	import GearSixIcon from "phosphor-svelte/lib/GearSixIcon";
+	import PencilSimpleIcon from "phosphor-svelte/lib/PencilSimpleIcon";
 	import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 	import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 
 	import type { PageProps } from "./$types";
-	import EditAwardDialog from "../components/EditAwardDialog.svelte";
+	import Dropdown from "../components/Dropdown.svelte";
 
 	let { data, form }: PageProps = $props();
 	let deleteDialog: HTMLDialogElement;
+	let editDialog: HTMLDialogElement;
 	let awardToDelete = $state<{ id: string; name: string } | null>(null);
+	let awardToEdit = $state<{ id: string; name: string } | null>(null);
+	let awardName = $state("");
+	let awardEditMessage = $state("");
 	let awardNameOverrides = $state<Record<string, string>>({});
 
 	function updateAwardName(award: { id: string; name: string }): void {
@@ -19,6 +27,31 @@
 		awardToDelete = award;
 		deleteDialog.showModal();
 	}
+
+	function startEditingAward(award: { id: string; name: string }, closeMenu: () => void): void {
+		closeMenu();
+		awardToEdit = award;
+		awardName = award.name;
+		awardEditMessage = "";
+		editDialog.showModal();
+	}
+
+	const enhanceAwardUpdate: SubmitFunction = () => {
+		awardEditMessage = "";
+
+		return async ({ result, update }) => {
+			if (result.type === "success" && result.data?.award) {
+				const resultData = result.data as { award: { id: string; name: string } };
+				updateAwardName(resultData.award);
+				editDialog.close();
+			} else if (result.type === "failure") {
+				const resultData = result.data as { awardEditMessage?: string } | undefined;
+				awardEditMessage = resultData?.awardEditMessage ?? "No se pudo actualizar el award. Intenta de nuevo.";
+			}
+
+			await update({ refreshAll: false });
+		};
+	};
 
 	const enhanceAwardDeletion: SubmitFunction = () => {
 		return async ({ result, update }) => {
@@ -78,26 +111,41 @@
 			<div class="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
 				{#each data.awards as award (award.id)}
 					{@const visibleAward = { ...award, name: awardNameOverrides[award.id] ?? award.name }}
-					<article class="card relative min-w-0 w-full border border-base-300 bg-base-100 shadow-sm transition hover:shadow-md">
-						<a class="absolute inset-0 z-0 rounded-box link" href={`/awards/${award.id}`} aria-label={`Abrir award ${visibleAward.name}`}>
-							<span class="sr-only">Abrir award {visibleAward.name}</span>
-						</a>
-
-						<div class="card-body min-w-0">
-							<h2 class="card-title min-w-0 max-w-full"><span class="block min-w-0 max-w-full truncate">{visibleAward.name}</span></h2>
-						</div>
-
-						<div class="card-actions pointer-events-none relative z-10 justify-end px-6 pb-4">
-							<EditAwardDialog award={visibleAward} onEdited={updateAwardName} />
-							<button
-								class="btn btn-outline btn-error btn-sm pointer-events-auto"
-								type="button"
-								aria-label={`Eliminar award ${visibleAward.name}`}
-								onclick={() => confirmDeleteAward(visibleAward)}
-							>
-								<TrashIcon size="1rem" />
-								Eliminar
-							</button>
+					<article class="card min-w-0 w-full border border-base-300 bg-base-100 shadow-sm">
+						<div class="card-body min-w-0 gap-4">
+							<div class="flex items-start justify-between gap-3">
+								<h2 class="card-title min-w-0 max-w-full"><span class="block min-w-0 max-w-full truncate">{visibleAward.name}</span></h2>
+								<Dropdown label={`Opciones del award ${visibleAward.name}`}>
+									{#snippet trigger()}
+										<DotsThreeVerticalIcon size="1.3rem" weight="bold" />
+									{/snippet}
+									{#snippet menu(close)}
+										<li>
+											<button class="p-2" type="button" onclick={() => startEditingAward(visibleAward, close)}>
+												<PencilSimpleIcon size="1rem" />
+												Cambiar nombre
+											</button>
+										</li>
+										<li>
+											<button
+												class="text-error p-2"
+												type="button"
+												onclick={() => {
+													close();
+													confirmDeleteAward(visibleAward);
+												}}
+											>
+												<TrashIcon size="1rem" />
+												Eliminar
+											</button>
+										</li>
+									{/snippet}
+								</Dropdown>
+							</div>
+							<a class="btn btn-primary btn-md w-full mt-5" href={`/awards/${award.id}`}>
+								<GearSixIcon size="1rem" aria-hidden="true" />
+								Administrar award
+							</a>
 						</div>
 					</article>
 				{/each}
@@ -105,6 +153,31 @@
 		{/if}
 	</div>
 </section>
+
+<dialog bind:this={editDialog} class="modal" aria-labelledby="edit-award-title" onclose={() => (awardToEdit = null)}>
+	<div class="modal-box">
+		<h2 id="edit-award-title" class="text-lg font-bold">Cambiar nombre del award</h2>
+
+		{#if awardEditMessage}
+			<p class="alert alert-error mt-4" role="alert">{awardEditMessage}</p>
+		{/if}
+
+		<form method="POST" action="?/editAward" use:enhance={enhanceAwardUpdate} class="mt-4 flex flex-col gap-4">
+			<input type="hidden" name="awardId" value={awardToEdit?.id ?? ""} />
+			<label class="form-control w-full">
+				<span class="mb-1 block">Nombre del award</span>
+				<input class="input input-bordered w-full" type="text" name="name" bind:value={awardName} required maxlength="100" />
+			</label>
+			<div class="modal-action flex-wrap">
+				<button class="btn" type="button" onclick={() => editDialog.close()}>Cancelar</button>
+				<button class="btn btn-primary" type="submit" disabled={!awardName.trim()}>Guardar cambios</button>
+			</div>
+		</form>
+	</div>
+	<form method="dialog" class="modal-backdrop">
+		<button aria-label="Cerrar diálogo">Cerrar</button>
+	</form>
+</dialog>
 
 <dialog bind:this={deleteDialog} class="modal" aria-labelledby="delete-award-title">
 	<div class="modal-box">
