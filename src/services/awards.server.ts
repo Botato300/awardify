@@ -98,7 +98,7 @@ export function createCategory(userId: number, awardId: string, name: string): v
 
 	if (!withUniqueConstraintMessage(
 		() => insertCategory(randomUUID(), userId, awardId, cleanName, Date.now()),
-		"Ya existe una categoría con ese nombre."
+		"Ya existe una categoría con ese nombre. Elige otro."
 	))
 		throw new AwardError("No se encontró el award o no tienes permiso para modificarlo.");
 }
@@ -110,7 +110,7 @@ export function renameCategory(userId: number, awardId: string, categoryId: stri
 
 	if (!withUniqueConstraintMessage(
 		() => updateCategoryRecord(userId, awardId, categoryId, cleanName),
-		"Ya existe una categoría con ese nombre."
+		"Ya existe una categoría con ese nombre. Elige otro."
 	))
 		throw new AwardError("No se encontró la categoría o no tienes permiso para modificarla.");
 }
@@ -123,7 +123,7 @@ export function createNominee(userId: number, categoryId: string, name: string):
 	const nominee = { id: randomUUID(), name: cleanName, created_at: Date.now() };
 	if (!withUniqueConstraintMessage(
 		() => insertNominee(nominee.id, userId, categoryId, cleanName, nominee.created_at),
-		"Ya existe un nominado con ese nombre en esta categoría."
+		"Ya existe un nominado con ese nombre en esta categoría. Elige otro."
 	))
 		throw new AwardError("No se encontró la categoría o no tienes permiso para modificarla.");
 
@@ -137,7 +137,7 @@ export function renameNominee(userId: number, awardId: string, nomineeId: string
 
 	if (!withUniqueConstraintMessage(
 		() => updateNomineeRecord(userId, awardId, nomineeId, cleanName),
-		"Ya existe un nominado con ese nombre en esta categoría."
+		"Ya existe un nominado con ese nombre en esta categoría. Elige otro."
 	))
 		throw new AwardError("No se encontró el nominado o no tienes permiso para modificarlo.");
 }

@@ -30,6 +30,10 @@
 	let reopenVotingDialog: HTMLDialogElement;
 	let toastNotification: ToastNotification;
 	let categoryNameInput = $state<HTMLInputElement | undefined>(undefined);
+	let publishErrorSummary = $state<HTMLElement | undefined>(undefined);
+	let publishAttempted = $state(false);
+	let highlightedCategoryId = $state<string | null>(null);
+	let highlightTimeout: ReturnType<typeof setTimeout>;
 	let nomineeToDelete = $state<{ id: string; name: string } | null>(null);
 	let categoryToDelete = $state<{ id: string; name: string } | null>(null);
 	let categoryToEdit = $state<string | null>(null);
@@ -42,10 +46,26 @@
 	let uploadingNomineeIds = $state<string[]>([]);
 	let isDraft = $derived(data.award.status === "draft");
 	let canEditContents = $derived(data.award.status !== "open");
-	let canPublish = $derived(
-		data.award.categories.length > 0 && data.award.categories.every((category) => category.nominees.length >= 2) && uploadingNomineeIds.length === 0,
-	);
-	let nomineeCount = $derived(data.award.categories.reduce((count, category) => count + category.nominees.length, 0));
+	let incompleteCategories = $derived(data.award.categories.filter((category) => category.nominees.length < 2));
+
+	async function startPublishing(): Promise<void> {
+		publishAttempted = true;
+		if (data.award.categories.length === 0 || incompleteCategories.length > 0 || uploadingNomineeIds.length > 0) {
+			await tick();
+			publishErrorSummary?.focus();
+			return;
+		}
+
+		publishDialog.showModal();
+	}
+
+	async function highlightCategory(categoryId: string): Promise<void> {
+		clearTimeout(highlightTimeout);
+		highlightedCategoryId = null;
+		await tick();
+		highlightedCategoryId = categoryId;
+		highlightTimeout = setTimeout(() => (highlightedCategoryId = null), 1500);
+	}
 
 	async function copyPublicLink(): Promise<void> {
 		if (!data.publicUrl) return;
@@ -185,22 +205,32 @@
 				<div>
 					<h2 id="publication-title" class="card-title">Publica tu award</h2>
 					<p class="text-sm text-base-content/70">Publica tu award para que la gente pueda votar.</p>
-					{#if !canPublish}
-						<p class="mt-2 text-sm text-warning" role="status">
-							{#if uploadingNomineeIds.length > 0}
-								Espera a que terminen las subidas de video.
-							{:else if data.award.categories.length === 0}
-								Crea al menos una categoría con dos nominados para publicar.
-							{:else}
-								Agrega al menos dos nominados a cada categoría para publicar.
-							{/if}
-						</p>
-					{/if}
-					{#if form?.publishMessage}
-						<p class="mt-2 text-sm text-error" role="alert">{form.publishMessage}</p>
+					{#if publishAttempted && (data.award.categories.length === 0 || incompleteCategories.length > 0 || uploadingNomineeIds.length > 0)}
+						<div bind:this={publishErrorSummary} class="alert alert-error mt-2" role="alert" tabindex="-1">
+							<div>
+								<p class="font-semibold">No se puede publicar todavía</p>
+								{#if data.award.categories.length === 0}
+									<p>Agrega al menos una categoría para publicar el award.</p>
+								{:else}
+									{#if incompleteCategories.length > 0}
+										<p>Cada categoría necesita al menos 2 nominados:</p>
+										<ul class="list-inside list-disc">
+											{#each incompleteCategories as category (category.id)}
+												<li>
+													<a class="link" href={`#category-${category.id}`} onclick={() => highlightCategory(category.id)}>
+														{categoryNameOverrides[category.id] ?? category.name}
+													</a>
+												</li>
+											{/each}
+										</ul>
+									{/if}
+									{#if uploadingNomineeIds.length > 0}<p>Espera a que terminen las subidas de video.</p>{/if}
+								{/if}
+							</div>
+						</div>
 					{/if}
 				</div>
-				<button class="btn btn-primary shrink-0" type="button" disabled={!canPublish} onclick={() => publishDialog.showModal()}> Publicar award </button>
+				<button class="btn btn-primary shrink-0" type="button" onclick={startPublishing}> Publicar award </button>
 			</div>
 		</section>
 	{:else}
@@ -232,14 +262,13 @@
 		</section>
 	{/if}
 
-	{#if form?.message}
-		<p class="alert alert-error mt-6" role="alert">{form.message}</p>
-	{/if}
-
 	{#if canEditContents}
 		<form method="POST" action="?/createCategory" use:enhance class="card mt-8 border border-base-300 bg-base-100 shadow-sm">
 			<div class="card-body gap-4">
 				<h2 class="card-title">Crear categoría</h2>
+				{#if form?.categoryCreateMessage}
+					<p class="alert alert-error" role="alert">{form.categoryCreateMessage}</p>
+				{/if}
 				<div class="flex flex-col gap-3 sm:flex-row">
 					<input class="input input-bordered w-full" type="text" name="name" placeholder="Escribe el nombre de la categoría" required maxlength="100" />
 					<button class="btn btn-primary sm:w-auto" type="submit">Crear categoría</button>
@@ -260,7 +289,11 @@
 			{#each data.award.categories as category (category.id)}
 				{@const visibleNominees = getVisibleNominees(category)}
 				{@const isCategoryUploading = visibleNominees.some((nominee) => uploadingNomineeIds.includes(nominee.id))}
-				<section class="card min-w-0 w-full border border-base-300 bg-base-100 shadow-sm">
+				<section
+					id={`category-${category.id}`}
+					class="card min-w-0 w-full border border-base-300 bg-base-100 shadow-sm"
+					class:category-highlight={highlightedCategoryId === category.id}
+				>
 					<div class="card-body min-w-0 gap-5">
 						<div class="flex flex-wrap items-center justify-between gap-4">
 							{#if canEditContents && categoryToEdit === category.id}
@@ -467,3 +500,34 @@
 		<button aria-label="Cerrar diálogo">Cerrar</button>
 	</form>
 </dialog>
+
+<style>
+	section[id^="category-"] {
+		scroll-margin-block: 1rem;
+	}
+
+	.category-highlight {
+		@media (prefers-reduced-motion: no-preference) {
+			animation: category-highlight 1.5s ease-out;
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			outline: 3px solid var(--color-primary);
+			outline-offset: 3px;
+		}
+	}
+
+	@keyframes category-highlight {
+		0%,
+		100% {
+			outline: 3px solid transparent;
+			outline-offset: 3px;
+			box-shadow: 0 0 0 0 transparent;
+		}
+		15%,
+		65% {
+			outline-color: var(--color-primary);
+			box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-primary) 18%, transparent);
+		}
+	}
+</style>

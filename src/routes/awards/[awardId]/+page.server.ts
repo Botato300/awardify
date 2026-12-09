@@ -64,11 +64,11 @@ export const actions: Actions = {
 			createCategory(user.id, params.awardId, name);
 		} catch (error) {
 			if (error instanceof AwardError)
-				return fail(400, { message: error.message });
+				return fail(400, { categoryCreateMessage: error.message });
 
 			console.error("Category creation failed:", error);
 
-			return fail(500, { message: "No se pudo crear la categoría. Intenta de nuevo." });
+			return fail(500, { categoryCreateMessage: "No se pudo crear la categoría. Intenta de nuevo." });
 		}
 	},
 	deleteCategory: async ({ locals, params, request }) => {
