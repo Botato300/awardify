@@ -1,5 +1,5 @@
 import type { RequestHandler } from "./$types";
-import { cancelVideoUpload, UploadError } from "../../../../services/video-uploads.server";
+import { cancelVideoUpload, UploadError } from "#/services/video-uploads.server.ts";
 
 export const DELETE: RequestHandler = async ({ locals, params }) => {
 	const user = locals.user!;

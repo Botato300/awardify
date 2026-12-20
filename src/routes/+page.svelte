@@ -8,7 +8,7 @@
 	import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 
 	import type { PageProps } from "./$types";
-	import Dropdown from "../components/Dropdown.svelte";
+	import Dropdown from "#/components/Dropdown.svelte";
 
 	let { data, form }: PageProps = $props();
 	let deleteDialog: HTMLDialogElement;

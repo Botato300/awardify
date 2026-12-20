@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { error, fail, type Cookies } from "@sveltejs/kit";
 import type { Actions, PageServerLoad } from "./$types";
-import { getPublicAward, hasVoterSubmitted, saveBallot } from "../../../models/awards.server";
+import { getPublicAward, hasVoterSubmitted, saveBallot } from "#/models/awards.server.ts";
 
 const VOTER_COOKIE_PREFIX = "awardify_voter_";
 const VOTER_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;

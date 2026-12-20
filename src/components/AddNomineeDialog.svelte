@@ -5,9 +5,9 @@
 	import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 	import UploadSimpleIcon from "phosphor-svelte/lib/UploadSimpleIcon";
 
-	import type { Nominee } from "../models/award";
+	import type { Nominee } from "#/models/award.ts";
 
-	import { MAX_VIDEO_SIZE } from "../services/video-upload-limits";
+	import { MAX_VIDEO_SIZE } from "#/services/video-upload-limits.ts";
 
 	let {
 		category,

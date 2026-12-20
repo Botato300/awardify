@@ -2,9 +2,9 @@
 	import { onMount } from "svelte";
 	import { refreshAll } from "$app/navigation";
 
-	import type { Video } from "../models/award";
+	import type { Video } from "#/models/award.ts";
 
-	import { MAX_VIDEO_SIZE } from "../services/video-upload-limits";
+	import { MAX_VIDEO_SIZE } from "#/services/video-upload-limits.ts";
 
 	class UploadRequestError extends Error {}
 

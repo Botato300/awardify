@@ -1,5 +1,5 @@
 import type { Award, AwardManagement, Category, Nominee, PublicAward, Video } from "./award";
-import database from "../db/database.server.ts";
+import database from "#/db/database.server.ts";
 
 function hasCategoryWithFewerThanTwoNominees(awardId: string): boolean {
 	const category = database.prepare(`

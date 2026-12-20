@@ -8,13 +8,13 @@
 	import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 
 	import type { PageProps } from "./$types";
-	import type { Nominee, Video } from "../../../models/award";
+	import type { Nominee, Video } from "#/models/award.ts";
 
-	import Dropdown from "../../../components/Dropdown.svelte";
-	import EditNomineeDialog from "../../../components/EditNomineeDialog.svelte";
-	import AddNomineeDialog from "../../../components/AddNomineeDialog.svelte";
-	import VideoUploader from "../../../components/VideoUploader.svelte";
-	import ToastNotification from "../../../components/ToastNotification.svelte";
+	import Dropdown from "#/components/Dropdown.svelte";
+	import EditNomineeDialog from "#/components/EditNomineeDialog.svelte";
+	import AddNomineeDialog from "#/components/AddNomineeDialog.svelte";
+	import VideoUploader from "#/components/VideoUploader.svelte";
+	import ToastNotification from "#/components/ToastNotification.svelte";
 
 	type ManagedNominee = Nominee & { videos: Video[] };
 	type PendingNominee = { categoryId: string; nominee: Nominee; file: File };
@@ -375,20 +375,22 @@
 									<article class="card min-w-0 w-full border border-base-300 bg-base-100 shadow-sm">
 										<div class="card-body min-w-0 gap-3 p-4">
 											<div class="flex items-start justify-between gap-3">
-											<h3 class="card-title min-w-0 flex-1 text-base"><span class="block min-w-0 truncate" title={nominee.name}>{nominee.name}</span></h3>
+												<h3 class="card-title min-w-0 flex-1 text-base">
+													<span class="block min-w-0 truncate" title={nominee.name}>{nominee.name}</span>
+												</h3>
 												<EditNomineeDialog
 													{category}
 													{nominee}
 													videos={nominee.videos}
 													disabled={!canEditContents || uploadingNomineeIds.includes(nominee.id)}
-									disabledTitle={!canEditContents ? "No se permite editar cuando la votación está abierta." : undefined}
+													disabledTitle={!canEditContents ? "No se permite editar cuando la votación está abierta." : undefined}
 													onEdited={updateNominee}
 												/>
 												<button
 													class="btn btn-ghost btn-sm shrink-0 text-error"
 													type="button"
 													disabled={!canEditContents || uploadingNomineeIds.includes(nominee.id)}
-									title={!canEditContents ? "No se permite eliminar nominados cuando la votación está abierta." : undefined}
+													title={!canEditContents ? "No se permite eliminar nominados cuando la votación está abierta." : undefined}
 													aria-label={`Eliminar nominado ${nominee.name}`}
 													onclick={() => confirmDeleteNominee(nominee)}
 												>

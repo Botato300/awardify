@@ -1,13 +1,13 @@
 import { argon2 as argon2Callback, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import type { User } from "../models/user";
+import type { User } from "#/models/user.ts";
 import {
 	createSession as saveSession,
 	deleteSession as removeSession,
 	findUserByEmail,
 	findSessionUser,
 	registerUserWithInvitation
-} from "../models/auth.server";
+} from "#/models/auth.server.ts";
 
 const argon2 = promisify(argon2Callback);
 export const SESSION_DURATION_SECONDS = 60 * 60 * 24 * 30;

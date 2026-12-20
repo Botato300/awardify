@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { Nominee } from "../models/award";
-import { closeAward as closeAwardRecord, deleteAward as deleteAwardRecord, deleteCategory as deleteCategoryRecord, deleteNominee as deleteNomineeRecord, insertAward, insertCategory, insertNominee, listAwards, publishAward as publishAwardRecord, reopenAward as reopenAwardRecord, updateAward as updateAwardRecord, updateCategory as updateCategoryRecord, updateNominee as updateNomineeRecord } from "../models/awards.server";
+import type { Nominee } from "#/models/award.ts";
+import { closeAward as closeAwardRecord, deleteAward as deleteAwardRecord, deleteCategory as deleteCategoryRecord, deleteNominee as deleteNomineeRecord, insertAward, insertCategory, insertNominee, listAwards, publishAward as publishAwardRecord, reopenAward as reopenAwardRecord, updateAward as updateAwardRecord, updateCategory as updateCategoryRecord, updateNominee as updateNomineeRecord } from "#/models/awards.server.ts";
 import { removeVideoFiles } from "./video-uploads.server";
 
 export class AwardError extends Error { }

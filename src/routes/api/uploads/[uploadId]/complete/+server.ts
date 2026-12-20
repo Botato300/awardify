@@ -1,5 +1,5 @@
 import type { RequestHandler } from "./$types";
-import { finishVideoUpload, UploadError } from "../../../../../services/video-uploads.server";
+import { finishVideoUpload, UploadError } from "#/services/video-uploads.server.ts";
 
 export const POST: RequestHandler = async ({ locals, params }) => {
 	const user = locals.user!;

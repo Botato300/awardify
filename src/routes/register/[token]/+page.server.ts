@@ -1,7 +1,7 @@
 import { fail, redirect } from "@sveltejs/kit";
 import type { Actions } from "./$types";
-import { createSession, registerWithInvitation } from "../../../services/auth.server";
-import { setSessionCookie } from "../../../services/session-cookie.server";
+import { createSession, registerWithInvitation } from "#/services/auth.server.ts";
+import { setSessionCookie } from "#/services/session-cookie.server.ts";
 
 function isUniqueConstraintError(error: unknown): boolean {
 	return typeof error === "object" && error !== null && "code" in error && error.code === "SQLITE_CONSTRAINT_UNIQUE";

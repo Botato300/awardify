@@ -1,7 +1,18 @@
 import { error, fail, redirect } from "@sveltejs/kit";
 import type { Actions, PageServerLoad } from "./$types";
-import { findAward } from "../../../models/awards.server";
-import { AwardError, closeManagedAward, createCategory, createNominee, publishManagedAward, removeCategory, removeNominee, renameCategory, renameNominee, reopenManagedAward } from "../../../services/awards.server";
+import { findAward } from "#/models/awards.server.ts";
+import {
+	AwardError,
+	closeManagedAward,
+	createCategory,
+	createNominee,
+	publishManagedAward,
+	removeCategory,
+	removeNominee,
+	renameCategory,
+	renameNominee,
+	reopenManagedAward
+} from "#/services/awards.server.ts";
 
 export const load: PageServerLoad = ({ locals, params, url }) => {
 	const user = locals.user!;

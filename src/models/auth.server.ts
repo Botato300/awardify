@@ -1,5 +1,5 @@
 import type { User, UserWithPassword } from "./user";
-import database from "../db/database.server.ts";
+import database from "#/db/database.server.ts";
 
 export function findUserByEmail(email: string): UserWithPassword | undefined {
 	return database.prepare(`

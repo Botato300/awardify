@@ -1,5 +1,5 @@
 import type { RequestHandler } from "./$types";
-import { saveVideoUploadChunk, UploadError } from "../../../../../services/video-uploads.server";
+import { saveVideoUploadChunk, UploadError } from "#/services/video-uploads.server.ts";
 
 export const PUT: RequestHandler = async ({ locals, params, request }) => {
 	const user = locals.user!;

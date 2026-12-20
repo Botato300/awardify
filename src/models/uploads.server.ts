@@ -1,6 +1,6 @@
 import type { User } from "./user";
 import type { Video } from "./award";
-import database from "../db/database.server.ts";
+import database from "#/db/database.server.ts";
 
 export type VideoUpload = {
 	id: string;

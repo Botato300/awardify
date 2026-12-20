@@ -2,9 +2,9 @@ import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { Readable } from "node:stream";
 import type { RequestHandler } from "./$types";
-import { findPublicVideo } from "../../../models/awards.server";
-import { findVideoForOwner } from "../../../models/uploads.server";
-import { getVideoFilePath } from "../../../services/video-uploads.server";
+import { findPublicVideo } from "#/models/awards.server.ts";
+import { findVideoForOwner } from "#/models/uploads.server.ts";
+import { getVideoFilePath } from "#/services/video-uploads.server.ts";
 
 type ByteRange = { start: number; end: number };
 

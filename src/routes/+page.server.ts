@@ -2,9 +2,9 @@ import { fail, redirect } from "@sveltejs/kit";
 
 import type { Actions, PageServerLoad } from "./$types";
 
-import { AwardError, createAward, getAwards, removeAward, renameAward } from "../services/awards.server";
-import { deleteSession } from "../services/auth.server";
-import { SESSION_COOKIE } from "../services/session-cookie.server";
+import { AwardError, createAward, getAwards, removeAward, renameAward } from "#/services/awards.server.ts";
+import { deleteSession } from "#/services/auth.server.ts";
+import { SESSION_COOKIE } from "#/services/session-cookie.server.ts";
 
 export const load: PageServerLoad = ({ locals }) => {
 	const user = locals.user!;

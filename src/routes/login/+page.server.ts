@@ -1,7 +1,7 @@
 import { fail, redirect } from "@sveltejs/kit";
 import type { Actions } from "./$types";
-import { createSession, findUser, verifyPassword } from "../../services/auth.server";
-import { setSessionCookie } from "../../services/session-cookie.server";
+import { createSession, findUser, verifyPassword } from "#/services/auth.server.ts";
+import { setSessionCookie } from "#/services/session-cookie.server.ts";
 
 export const actions: Actions = {
 	default: async ({ request, cookies }) => {
