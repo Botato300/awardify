@@ -13,12 +13,14 @@
 		nominee,
 		videos,
 		disabled,
+		disabledTitle,
 		onEdited,
 	}: {
 		category: { id: string; name: string };
 		nominee: Nominee;
 		videos: Video[];
 		disabled: boolean;
+		disabledTitle?: string;
 		onEdited: (nominee: { id: string; name: string }, video: File | null) => void;
 	} = $props();
 
@@ -87,7 +89,7 @@
 	};
 </script>
 
-<button class="btn btn-ghost btn-sm shrink-0" type="button" {disabled} aria-label={`Editar nominado ${nominee.name}`} onclick={openDialog}>
+<button class="btn btn-ghost btn-sm shrink-0" type="button" {disabled} title={disabledTitle} aria-label={`Editar nominado ${nominee.name}`} onclick={openDialog}>
 	<PencilSimpleIcon size="1rem" />
 </button>
 

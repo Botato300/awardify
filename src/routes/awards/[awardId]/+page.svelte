@@ -375,18 +375,20 @@
 									<article class="card min-w-0 w-full border border-base-300 bg-base-100 shadow-sm">
 										<div class="card-body min-w-0 gap-3 p-4">
 											<div class="flex items-start justify-between gap-3">
-												<h3 class="card-title min-w-0 flex-1 text-base"><span class="block min-w-0 truncate">{nominee.name}</span></h3>
+											<h3 class="card-title min-w-0 flex-1 text-base"><span class="block min-w-0 truncate" title={nominee.name}>{nominee.name}</span></h3>
 												<EditNomineeDialog
 													{category}
 													{nominee}
 													videos={nominee.videos}
 													disabled={!canEditContents || uploadingNomineeIds.includes(nominee.id)}
+									disabledTitle={!canEditContents ? "No se permite editar cuando la votación está abierta." : undefined}
 													onEdited={updateNominee}
 												/>
 												<button
 													class="btn btn-ghost btn-sm shrink-0 text-error"
 													type="button"
 													disabled={!canEditContents || uploadingNomineeIds.includes(nominee.id)}
+									title={!canEditContents ? "No se permite eliminar nominados cuando la votación está abierta." : undefined}
 													aria-label={`Eliminar nominado ${nominee.name}`}
 													onclick={() => confirmDeleteNominee(nominee)}
 												>
