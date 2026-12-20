@@ -237,7 +237,7 @@
 		<section class="card mt-6 border border-base-300 bg-base-100 shadow-sm" aria-labelledby="public-link-title">
 			<div class="card-body gap-4 sm:flex-row sm:items-center sm:justify-between">
 				<div class="min-w-0">
-					<h2 id="public-link-title" class="card-title">{data.award.status === "open" ? "Comparte la votación" : "Enlace del award"}</h2>
+					<h2 id="public-link-title" class="card-title">{data.award.status === "open" ? "Comparte el enlace de votación" : "Enlace del award"}</h2>
 
 					{#if data.publicUrl}
 						<a class="break-all text-sm link" target="_blank" href={data.publicUrl}>{data.publicUrl}</a>

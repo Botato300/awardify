@@ -88,6 +88,6 @@ export const actions: Actions = {
 		if (result === "closed")
 			return fail(409, { message: "La votación está cerrada." });
 
-		return fail(400, { message: "No se pudo validar la boleta. Actualiza la página e inténtalo de nuevo." });
+		return fail(400, { message: "No se pudo validar tus votaciones. Actualiza la página e inténtalo de nuevo." });
 	}
 };
