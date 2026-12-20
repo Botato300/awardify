@@ -53,6 +53,19 @@
 	function closeVideoDialog(): void {
 		dialogVideo?.pause();
 	}
+
+	async function selectActiveNominee(): Promise<void> {
+		const category = data.award.categories[activeVideoCategoryIndex];
+		if (!category || !activeVideo) return;
+
+		selectedNominees[category.id] = activeVideo.id;
+		videoDialog?.close();
+		await tick();
+		document.getElementById(`nominee-${category.id}-${activeVideo.id}`)?.scrollIntoView({
+			behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+			block: "center",
+		});
+	}
 </script>
 
 <svelte:head>
@@ -60,53 +73,129 @@
 	<meta name="description" content={`Vota en ${data.award.name} en Awardify.`} />
 </svelte:head>
 
-<section class="mx-auto min-w-0 w-full max-w-6xl flex-1 p-4 sm:p-6 md:p-8">
-	<header class="mb-8 text-center">
-		<p class="text-sm font-semibold uppercase tracking-wide text-primary">Votación</p>
-		<h1 class="mt-2 text-3xl font-bold sm:text-4xl">{data.award.name}</h1>
-		<p class="mt-3 text-base-content/70">
-			{#if data.award.status === "closed"}
-				La votación está cerrada.
-			{/if}
-		</p>
-	</header>
+<section class="vote-page min-w-0 w-full flex-1">
+	<div class="vote-content">
+		<header class="vote-heading">
+			<p class="vote-eyebrow">Votación</p>
+			<h1 class="award-title">{data.award.name}</h1>
+		</header>
 
-	{#if form?.message}
-		<p class="alert alert-error mb-6" role="alert">{form.message}</p>
-	{/if}
+		{#if form?.message}
+			<p class="vote-error" role="alert">{form.message}</p>
+		{/if}
 
-	{#if data.award.status === "closed"}
-		<div class="alert alert-info" role="status">Este award ya no acepta votos.</div>
-	{:else if isSubmitted}
-		<div class="card border border-success/30 bg-base-100 shadow-sm">
-			<div class="card-body items-center py-10 text-center">
-				<h2 class="card-title">¡Votos registrados!</h2>
-				<p>Ya recibimos tus votos para este award.</p>
+		{#if data.award.status === "closed"}
+			<div class="vote-status-panel" role="status">
+				<div class="vote-status-panel-body">
+					<h2 class="card-title">Votación cerrada</h2>
+					<p>Este award ya no acepta votos.</p>
+				</div>
 			</div>
-		</div>
-	{:else}
-		<form method="POST" action="?/vote" use:enhance class="flex flex-col gap-6">
-			{#if !isReviewStep}
-				{@const category = data.award.categories[currentStep]}
+		{:else if isSubmitted}
+			<div class="vote-status-panel">
+				<div class="vote-status-panel-body">
+					<h2 class="card-title">¡Votos registrados!</h2>
+					<p>Ya recibimos tus votos para este award.</p>
+				</div>
+			</div>
+		{:else}
+			<form method="POST" action="?/vote" use:enhance class="vote-form">
+				{#if !isReviewStep}
+					{@const category = data.award.categories[currentStep]}
 
-				<fieldset class="min-w-0">
-					<div>
-						<legend class="mb-4 block text-2xl">
-							<h2 class="font-bold mt-1" bind:this={stepHeading} tabindex="-1">{category.name}</h2>
-							<p class="text-sm text-base-content/70">Elige un nominado</p>
-						</legend>
-					</div>
-					<div class="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
-						{#each category.nominees as nominee, nomineeIndex (nominee.id)}
-							<article
-								class={`overflow-hidden rounded-box border bg-base-100 shadow-sm transition-colors ${selectedNominees[category.id] === nominee.id ? "border-primary bg-primary/5" : "border-base-300"}`}
+					<fieldset class="min-w-0">
+						<div>
+							<legend class="category-header">
+								<h2 class="category-title" bind:this={stepHeading} tabindex="-1">{category.name}</h2>
+								<p class="category-prompt">Elige un nominado</p>
+							</legend>
+						</div>
+						<div class="nominee-grid">
+							{#each category.nominees as nominee, nomineeIndex (nominee.id)}
+								<article
+									id={`nominee-${category.id}-${nominee.id}`}
+									class={`nominee-card transition-colors ${selectedNominees[category.id] === nominee.id ? "is-selected" : "is-unselected"}`}
+								>
+									<div class="nominee-media">
+										{#if nominee.videos[0]}
+											<video width="264" height="148" class="nominee-video" preload="metadata" muted playsinline aria-hidden="true">
+												<source src={`/media/${nominee.videos[0].id}`} type={nominee.videos[0].mime_type} />
+											</video>
+											<div class="video-overlay">
+												<button
+													class="play-button"
+													type="button"
+													aria-label={`Reproducir video de ${nominee.name}`}
+													onclick={() => openVideo(nomineeIndex)}
+												>
+													<PlayIcon size="1rem" weight="fill" aria-hidden="true" />
+													Ver video
+												</button>
+											</div>
+										{:else}
+											<div class="flex size-full items-center justify-center text-sm text-base-content/60">Sin video</div>
+										{/if}
+									</div>
+									<label class="nominee-choice">
+										<input
+											class="radio radio-warning radio-sm shrink-0"
+											type="radio"
+											name={`vote:${category.id}`}
+											value={nominee.id}
+											bind:group={selectedNominees[category.id]}
+											required
+										/>
+										<span class="line-clamp-2">{nominee.name}</span>
+									</label>
+								</article>
+							{/each}
+						</div>
+					</fieldset>
+
+					<div class="step-navigation">
+						<div class="flex min-w-0 flex-1 items-center gap-2">
+							<span class="step-count">
+								Categoría {currentStep + 1} de {data.award.categories.length}
+							</span>
+							<span class="step-count-mobile">{currentStep + 1}/{data.award.categories.length}</span>
+							<progress
+								class="vote-progress"
+								value={currentStep + 1}
+								max={data.award.categories.length}
+								aria-label={`Progreso: categoría ${currentStep + 1} de ${data.award.categories.length}`}
+							></progress>
+						</div>
+						<div class="flex shrink-0 items-center gap-2">
+							{#if currentStep > 0}
+								<button class="vote-button vote-button-secondary" type="button" onclick={() => goToStep(currentStep - 1)}>Anterior</button>
+							{/if}
+							<button
+								class="vote-button vote-button-primary"
+								type="button"
+								onclick={() => goToStep(currentStep + 1)}
+								disabled={!selectedNominees[category.id]}
 							>
-								<div class="relative overflow-hidden rounded-t-box bg-base-200">
-									{#if nominee.videos[0]}
+								Siguiente
+							</button>
+						</div>
+					</div>
+				{:else}
+					<div>
+						<h2 bind:this={stepHeading} class="review-title" tabindex="-1">Revisa tus votos</h2>
+						<p class="review-description">Revisa tus nominados votados antes de enviar.</p>
+					</div>
+					<div class="review-grid">
+						{#each data.award.categories as category, categoryIndex (category.id)}
+							{@const nominee = category.nominees.find((item) => item.id === selectedNominees[category.id])}
+							{@const nomineeIndex = category.nominees.findIndex((item) => item.id === selectedNominees[category.id])}
+							<input type="hidden" name={`vote:${category.id}`} value={selectedNominees[category.id]} />
+							<article class="review-card">
+								<div class="nominee-media">
+									{#if nominee?.videos[0]}
 										<video
 											width="264"
 											height="148"
-											class="block aspect-video w-full max-w-66 object-contain bg-gray-950"
+											class="block aspect-video w-full max-w-full object-contain bg-gray-950"
 											preload="metadata"
 											muted
 											playsinline
@@ -114,128 +203,52 @@
 										>
 											<source src={`/media/${nominee.videos[0].id}`} type={nominee.videos[0].mime_type} />
 										</video>
-										<div class="pointer-events-none absolute inset-0 flex items-center justify-center bg-neutral/30">
+										<div class="video-overlay">
 											<button
-												class="pointer-events-auto flex cursor-pointer items-center gap-2 rounded-full bg-base-100/95 px-3 py-2 text-sm font-semibold text-base-content shadow transition hover:bg-base-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+												class="play-button"
 												type="button"
 												aria-label={`Reproducir video de ${nominee.name}`}
-												onclick={() => openVideo(nomineeIndex)}
+												onclick={() => openVideo(nomineeIndex, categoryIndex)}
 											>
 												<PlayIcon size="1rem" weight="fill" aria-hidden="true" />
 												Ver video
 											</button>
 										</div>
 									{:else}
-										<div class="flex size-full items-center justify-center text-sm text-base-content/60">Sin video</div>
+										<div class="flex aspect-video items-center justify-center text-sm text-base-content/60">Sin video</div>
 									{/if}
 								</div>
-								<label class="flex min-h-12 cursor-pointer items-center gap-2 p-2 text-sm font-medium">
-									<input
-										class="radio radio-primary radio-sm shrink-0"
-										type="radio"
-										name={`vote:${category.id}`}
-										value={nominee.id}
-										bind:group={selectedNominees[category.id]}
-										required
-									/>
-									<span class="line-clamp-2">{nominee.name}</span>
-								</label>
+								<div class="p-3">
+									<h3 class="text-sm font-medium text-base-content/70">{category.name}</h3>
+									<p class="mt-1 font-semibold">{nominee?.name}</p>
+								</div>
 							</article>
 						{/each}
 					</div>
-				</fieldset>
 
-				<div class="sticky bottom-4 z-10 flex items-center gap-2 rounded-box border border-base-300 bg-base-100/95 p-2 shadow-lg backdrop-blur sm:gap-3 sm:p-3">
-					<div class="flex min-w-0 flex-1 items-center gap-2">
-						<span class="hidden whitespace-nowrap text-sm font-medium text-base-content/70 sm:inline">
-							Categoría {currentStep + 1} de {data.award.categories.length}
-						</span>
-						<span class="whitespace-nowrap text-xs font-medium text-base-content/70 sm:hidden">{currentStep + 1}/{data.award.categories.length}</span>
-						<progress
-							class="progress progress-primary min-w-8 flex-1"
-							value={currentStep + 1}
-							max={data.award.categories.length}
-							aria-label={`Progreso: categoría ${currentStep + 1} de ${data.award.categories.length}`}
-						></progress>
+					<div class="step-navigation review-navigation">
+						<button class="vote-button vote-button-primary" type="submit">Enviar mis votos</button>
+						<button class="vote-button vote-button-secondary" type="button" onclick={() => goToStep(0)}> Volver a elegir </button>
 					</div>
-					<div class="flex shrink-0 items-center gap-2">
-						{#if currentStep > 0}
-							<button class="btn btn-ghost btn-sm" type="button" onclick={() => goToStep(currentStep - 1)}>Anterior</button>
-						{/if}
-						<button class="btn btn-primary btn-sm" type="button" onclick={() => goToStep(currentStep + 1)} disabled={!selectedNominees[category.id]}>
-							Siguiente
-						</button>
-					</div>
-				</div>
-			{:else}
-				<div>
-					<h2 bind:this={stepHeading} class="text-2xl font-bold mb-1" tabindex="-1">Revisa tus votos</h2>
-					<p class="text-base-content/70">Revisa el nominado y su video en cada categoría antes de enviar.</p>
-				</div>
-				<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-					{#each data.award.categories as category, categoryIndex (category.id)}
-						{@const nominee = category.nominees.find((item) => item.id === selectedNominees[category.id])}
-						{@const nomineeIndex = category.nominees.findIndex((item) => item.id === selectedNominees[category.id])}
-						<input type="hidden" name={`vote:${category.id}`} value={selectedNominees[category.id]} />
-						<article class="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm">
-							<div class="relative overflow-hidden rounded-t-box bg-base-200">
-								{#if nominee?.videos[0]}
-									<video
-										width="264"
-										height="148"
-										class="block aspect-video w-full max-w-full object-contain bg-gray-950"
-										preload="metadata"
-										muted
-										playsinline
-										aria-hidden="true"
-									>
-										<source src={`/media/${nominee.videos[0].id}`} type={nominee.videos[0].mime_type} />
-									</video>
-									<div class="pointer-events-none absolute inset-0 flex items-center justify-center bg-neutral/30">
-										<button
-											class="pointer-events-auto flex cursor-pointer items-center gap-2 rounded-full bg-base-100/95 px-3 py-2 text-sm font-semibold text-base-content shadow transition hover:bg-base-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-											type="button"
-											aria-label={`Reproducir video de ${nominee.name}`}
-											onclick={() => openVideo(nomineeIndex, categoryIndex)}
-										>
-											<PlayIcon size="1rem" weight="fill" aria-hidden="true" />
-											Ver video
-										</button>
-									</div>
-								{:else}
-									<div class="flex aspect-video items-center justify-center text-sm text-base-content/60">Sin video</div>
-								{/if}
-							</div>
-							<div class="p-3">
-								<h3 class="text-sm font-medium text-base-content/70">{category.name}</h3>
-								<p class="mt-1 font-semibold">{nominee?.name}</p>
-							</div>
-						</article>
-					{/each}
-				</div>
-
-				<div class="sticky bottom-4 z-10 flex items-center justify-between gap-3 rounded-box border border-base-300 bg-base-100/95 p-3 shadow-lg backdrop-blur">
-					<button class="btn btn-ghost" type="button" onclick={() => goToStep(data.award.categories.length - 1)}>Anterior</button>
-					<button class="btn btn-primary" type="submit">Enviar mi voto</button>
-				</div>
-			{/if}
-		</form>
-	{/if}
+				{/if}
+			</form>
+		{/if}
+	</div>
 </section>
 
-<dialog bind:this={videoDialog} class="modal" aria-labelledby="nominee-video-title" onclose={closeVideoDialog}>
+<dialog bind:this={videoDialog} class="modal vote-modal" aria-labelledby="nominee-video-title" onclose={closeVideoDialog}>
 	{#if activeVideo}
-		<div class="modal-box w-11/12 max-w-4xl">
+		<div class="modal-box vote-modal-box">
 			<div class="mb-4 flex items-start justify-between gap-3">
 				<div class="min-w-0">
 					<p class="text-sm text-base-content/70">{data.award.categories[activeVideoCategoryIndex].name}</p>
 					<h2 id="nominee-video-title" class="truncate text-xl font-bold">{activeVideo.name}</h2>
 				</div>
-				<button class="btn btn-ghost btn-sm" type="button" onclick={() => videoDialog?.close()} aria-label="Cerrar video">
+				<button class="vote-button vote-button-secondary" type="button" onclick={() => videoDialog?.close()} aria-label="Cerrar video">
 					<XIcon size="1.1rem" aria-hidden="true" />
 				</button>
 			</div>
-			<div class="aspect-video max-h-[65vh] w-full overflow-hidden rounded-box bg-black">
+			<div class="video-dialog-frame">
 				{#key activeVideo.id}
 					<video
 						bind:this={dialogVideo}
@@ -254,9 +267,9 @@
 					</video>
 				{/key}
 			</div>
-			<div class="modal-action flex-wrap justify-between">
+			<div class="modal-action video-navigation">
 				<button
-					class="btn btn-outline btn-sm"
+					class="vote-button vote-button-outline"
 					type="button"
 					onclick={() => changeVideo(-1)}
 					disabled={data.award.categories[activeVideoCategoryIndex].nominees.length < 2}
@@ -264,8 +277,11 @@
 					<CaretLeftIcon size="1rem" aria-hidden="true" />
 					Anterior
 				</button>
+				{#if !isReviewStep}
+					<button class="vote-button vote-button-primary" type="button" onclick={selectActiveNominee}> Elegir nominado </button>
+				{/if}
 				<button
-					class="btn btn-outline btn-sm"
+					class="vote-button vote-button-outline"
 					type="button"
 					onclick={() => changeVideo(1)}
 					disabled={data.award.categories[activeVideoCategoryIndex].nominees.length < 2}
@@ -278,3 +294,425 @@
 		<form method="dialog" class="modal-backdrop"><button aria-label="Cerrar video">Cerrar</button></form>
 	{/if}
 </dialog>
+
+<style>
+	:global(html:has(.vote-page)) {
+		scrollbar-color: #f4a261 #071011;
+		scrollbar-width: thin;
+	}
+	:global(html:has(.vote-page)::-webkit-scrollbar) {
+		width: 0.7rem;
+	}
+	:global(html:has(.vote-page)::-webkit-scrollbar-track) {
+		background: #071011;
+	}
+	:global(html:has(.vote-page)::-webkit-scrollbar-thumb) {
+		border: 2px solid #071011;
+		border-radius: 999px;
+		background: #f4a261;
+	}
+	.vote-page {
+		--color-background: #071011;
+		--color-surface: #101c1e;
+		--color-primary: #f4a261;
+		--color-text: #f7f5f0;
+		scrollbar-color: var(--color-primary) var(--color-background);
+		scrollbar-width: thin;
+		position: relative;
+		isolation: isolate;
+		color: var(--color-text);
+		background: radial-gradient(ellipse at 14% 18%, rgb(18 101 104 / 17%), transparent 30%), radial-gradient(ellipse at 87% 44%, rgb(10 91 97 / 18%), transparent 28%),
+			linear-gradient(145deg, #0d1718, #030707 65%);
+	}
+	.vote-page::-webkit-scrollbar {
+		width: 0.7rem;
+	}
+	.vote-page::-webkit-scrollbar-track {
+		background: var(--color-background);
+	}
+	.vote-page::-webkit-scrollbar-thumb {
+		border: 2px solid var(--color-background);
+		border-radius: 999px;
+		background: var(--color-primary);
+	}
+	.vote-content {
+		width: 100%;
+		max-width: 1440px;
+		margin-inline: auto;
+		padding: 1rem 1.25rem 2rem;
+	}
+	.vote-heading {
+		width: 100%;
+		margin: 0 0 2rem;
+		padding: 1.25rem 0 0;
+		text-align: left;
+	}
+	.vote-eyebrow {
+		color: var(--color-primary);
+		font-family: inherit;
+		font-size: 0.75rem;
+		font-weight: 800;
+		text-transform: uppercase;
+	}
+	.award-title {
+		max-width: 1100px;
+		margin: 0.25rem 0 0;
+		font-family: Georgia, "Times New Roman", serif;
+		font-size: clamp(1.25rem, 2vw, 1.75rem);
+		font-weight: 750;
+		line-height: 1.2;
+		text-transform: uppercase;
+	}
+	.vote-subtitle {
+		margin-top: 0.5rem;
+		color: rgb(247 245 240 / 65%);
+	}
+	.vote-form {
+		display: flex;
+		flex-direction: column;
+		gap: 2.5rem;
+	}
+	.category-header {
+		display: block;
+		width: 100%;
+		margin-bottom: 2rem;
+		border-top: 1px solid rgb(255 255 255 / 18%);
+		padding-top: 1.5rem;
+	}
+	.category-title,
+	.review-title {
+		margin: 0;
+		font-family: Georgia, "Times New Roman", serif;
+		font-size: clamp(2.5rem, 6vw, 4.5rem);
+		font-weight: 700;
+		line-height: 1.02;
+		text-transform: uppercase;
+	}
+	.category-prompt,
+	.review-description {
+		margin-top: 0.75rem;
+		color: rgb(247 245 240 / 75%);
+		font-size: 1rem;
+	}
+	.nominee-grid {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 1.25rem;
+		padding: 0.75rem 0.15rem 1.5rem;
+	}
+	.nominee-card {
+		min-width: 0;
+		width: 100%;
+		max-width: 300px;
+		overflow: hidden;
+		border: 1px solid rgb(255 255 255 / 12%);
+		background: #0a1112;
+		transition:
+			opacity 0.2s ease,
+			transform 0.2s ease,
+			border-color 0.2s ease,
+			box-shadow 0.2s ease;
+	}
+	.nominee-card:hover {
+		transform: translateY(-4px);
+	}
+	.nominee-card.is-unselected {
+		border-color: rgb(255 255 255 / 10%);
+	}
+	.nominee-card.is-selected {
+		border-color: var(--color-primary);
+		box-shadow: 0 0 30px rgb(244 162 97 / 27%);
+	}
+	.nominee-media {
+		position: relative;
+		overflow: hidden;
+		user-select: none;
+		background: #030607;
+	}
+	.nominee-video {
+		display: block;
+		width: 100%;
+		aspect-ratio: 16 / 9;
+		object-fit: contain;
+		background: #030607;
+	}
+	.video-overlay {
+		position: absolute;
+		inset: 0;
+		display: grid;
+		place-items: center;
+		background: rgb(0 0 0 / 30%);
+	}
+	.play-button {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		user-select: text;
+		border: 0;
+		border-radius: 2px;
+		background: var(--color-primary);
+		padding: 0.7rem 1rem;
+		color: #111;
+		font-size: 0.8rem;
+		font-weight: 800;
+		text-transform: uppercase;
+		cursor: pointer;
+		transition:
+			filter 0.2s ease,
+			transform 0.2s ease;
+	}
+	.play-button:hover {
+		filter: brightness(1.08);
+		transform: scale(1.04);
+	}
+	.nominee-choice {
+		display: flex;
+		min-height: 4.5rem;
+		align-items: center;
+		gap: 0.75rem;
+		padding: 0.9rem;
+		color: var(--color-text);
+		font-weight: 750;
+		text-transform: uppercase;
+		cursor: pointer;
+	}
+	.step-navigation {
+		position: sticky;
+		bottom: 1rem;
+		z-index: 10;
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+		border: 1px solid rgb(255 255 255 / 12%);
+		background: rgb(8 16 17 / 94%);
+		padding: 0.8rem 1rem;
+		box-shadow: 0 12px 35px rgb(0 0 0 / 45%);
+		backdrop-filter: blur(14px);
+	}
+	.step-count {
+		white-space: nowrap;
+		color: rgb(247 245 240 / 75%);
+		font-size: 0.85rem;
+		font-weight: 700;
+	}
+	.step-count-mobile {
+		display: none;
+	}
+	.vote-progress {
+		min-width: 2rem;
+		height: 0.45rem;
+		flex: 1;
+		overflow: hidden;
+		border-radius: 0;
+		accent-color: var(--color-primary);
+	}
+	.vote-progress::-webkit-progress-bar {
+		background: #233133;
+	}
+	.vote-progress::-webkit-progress-value {
+		background: var(--color-primary);
+	}
+	.vote-progress::-moz-progress-bar {
+		background: var(--color-primary);
+	}
+	.vote-button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.4rem;
+		min-height: 2.7rem;
+		border: 1px solid var(--color-primary);
+		border-radius: 2px;
+		padding: 0.55rem 1rem;
+		font-weight: 800;
+		text-transform: uppercase;
+		cursor: pointer;
+	}
+	.vote-button-primary {
+		background: var(--color-primary);
+		color: #101010;
+	}
+	.vote-button-secondary,
+	.vote-button-outline {
+		background: transparent;
+		color: var(--color-text);
+	}
+	.vote-button:disabled {
+		opacity: 0.45;
+		cursor: not-allowed;
+	}
+	.review-title {
+		margin-bottom: 0.5rem;
+	}
+	.review-grid {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 1rem;
+	}
+	.review-card {
+		width: 100%;
+		max-width: 500px;
+		flex: 1 1 280px;
+		overflow: hidden;
+		border: 1px solid rgb(255 255 255 / 13%);
+		background: var(--color-surface);
+	}
+	.review-card .nominee-media {
+		background: #030607;
+	}
+	.review-card > div:last-child {
+		padding: 1rem;
+	}
+	.review-card h3 {
+		color: var(--color-primary);
+		font-size: 0.75rem;
+		font-weight: 800;
+		text-transform: uppercase;
+	}
+	.review-card p {
+		margin-top: 0.35rem;
+		font-size: 1.1rem;
+		font-weight: 750;
+	}
+	.vote-error,
+	.vote-closed,
+	.vote-status-panel {
+		border: 1px solid rgb(244 162 97 / 40%);
+		background: var(--color-surface);
+		padding: 1.25rem;
+		color: var(--color-text);
+		max-width: 800px;
+		margin: 0 auto;
+	}
+	.vote-error {
+		margin-bottom: 1.5rem;
+		border-color: #d56558;
+	}
+	.vote-status-panel-body {
+		padding: 3rem 1.5rem;
+		text-align: center;
+	}
+	.vote-status-panel-body h2 {
+		width: 100%;
+		justify-content: center;
+		text-align: center;
+		font-family: Georgia, "Times New Roman", serif;
+		font-size: 2rem;
+		text-transform: uppercase;
+	}
+	.vote-status-panel-body p {
+		width: 100%;
+		text-align: center;
+	}
+	.vote-modal::backdrop {
+		background: rgb(0 0 0 / 82%);
+		backdrop-filter: blur(8px);
+	}
+	.vote-modal-box {
+		--color-primary: #f4a261;
+		--color-text: #f7f5f0;
+		width: min(94vw, 60rem);
+		max-width: 60rem;
+		border: 1px solid rgb(244 162 97 / 45%);
+		border-radius: 0;
+		background: #0a1112;
+		color: var(--color-text);
+	}
+	.video-dialog-frame {
+		width: 100%;
+		max-height: 72vh;
+		overflow: hidden;
+		aspect-ratio: 16 / 9;
+		background: #000;
+	}
+	.vote-modal-box .vote-button-secondary,
+	.vote-modal-box .vote-button-outline {
+		background: transparent;
+		color: var(--color-text);
+	}
+	.vote-modal-box .vote-button-primary:hover:not(:disabled) {
+		background: var(--color-primary);
+		color: #101010;
+	}
+	.vote-modal-box .vote-button-secondary:hover:not(:disabled),
+	.vote-modal-box .vote-button-outline:hover:not(:disabled) {
+		background: rgb(244 162 97 / 14%);
+		color: var(--color-text);
+	}
+	.video-navigation {
+		display: flex;
+		flex-wrap: nowrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+	}
+	.video-navigation .vote-button {
+		min-width: 0;
+		padding-inline: 0.65rem;
+		white-space: nowrap;
+	}
+	.review-navigation {
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 0.75rem;
+		position: static;
+		background: transparent;
+		border: 0;
+		box-shadow: none;
+		backdrop-filter: none;
+	}
+	.review-navigation .vote-button {
+		width: min(100%, 22rem);
+	}
+	@media (max-width: 640px) {
+		.vote-content {
+			padding-inline: 1rem;
+		}
+		.vote-heading {
+			margin-bottom: 2rem;
+			padding-top: 1.25rem;
+		}
+		.step-count {
+			display: none;
+		}
+		.step-count-mobile {
+			display: inline;
+			white-space: nowrap;
+			color: rgb(247 245 240 / 75%);
+			font-size: 0.8rem;
+			font-weight: 700;
+		}
+		.step-navigation {
+			gap: 0.6rem;
+			padding: 0.65rem;
+		}
+		.vote-button {
+			padding: 0.5rem 0.7rem;
+			font-size: 0.72rem;
+		}
+		.vote-modal-box {
+			width: 96vw;
+			padding: 1rem;
+		}
+		.video-navigation {
+			gap: 0.35rem;
+		}
+		.video-navigation .vote-button {
+			min-height: 2.4rem;
+			padding-inline: 0.45rem;
+			font-size: 0.65rem;
+		}
+		.video-dialog-frame {
+			max-height: 60vh;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.nominee-card,
+		.play-button {
+			transition: none;
+		}
+	}
+</style>
