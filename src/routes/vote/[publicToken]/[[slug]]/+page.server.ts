@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
-import { error, fail, type Cookies } from "@sveltejs/kit";
+import { error, fail, redirect, type Cookies } from "@sveltejs/kit";
 import type { Actions, PageServerLoad } from "./$types";
 import { getPublicAward, hasVoterSubmitted, saveBallot } from "#/models/awards.server.ts";
+import { createAwardSlug } from "#/utils/award-url.ts";
 
 const VOTER_COOKIE_PREFIX = "awardify_voter_";
 const VOTER_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
@@ -41,6 +42,10 @@ export const load: PageServerLoad = (event) => {
 	const award = getPublicAward(event.params.publicToken);
 	if (!award)
 		error(404, "No se encontró este award publicado.");
+
+	const canonicalPath = `/vote/${event.params.publicToken}/${createAwardSlug(award.name)}`;
+	if (event.url.pathname !== canonicalPath)
+		redirect(308, canonicalPath);
 
 	const voterToken = ensureVoterToken(event, event.params.publicToken);
 

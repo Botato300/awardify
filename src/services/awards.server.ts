@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import type { Nominee } from "#/models/award.ts";
 import { closeAward as closeAwardRecord, deleteAward as deleteAwardRecord, deleteCategory as deleteCategoryRecord, deleteNominee as deleteNomineeRecord, insertAward, insertCategory, insertNominee, listAwards, publishAward as publishAwardRecord, reopenAward as reopenAwardRecord, updateAward as updateAwardRecord, updateCategory as updateCategoryRecord, updateNominee as updateNomineeRecord } from "#/models/awards.server.ts";
 import { removeVideoFiles } from "./video-uploads.server";
@@ -41,8 +41,9 @@ export function renameAward(userId: number, awardId: string, name: string): void
 }
 
 export function publishManagedAward(userId: number, awardId: string): string {
-	const publicToken = randomUUID();
+	const publicToken = randomBytes(6).toString("base64url");
 	const result = publishAwardRecord(userId, awardId, publicToken);
+
 	if (result === "not-found")
 		throw new AwardError("No se encontró el award o ya fue publicado.");
 	if (result === "incomplete")

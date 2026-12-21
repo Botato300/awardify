@@ -1,6 +1,7 @@
 import { error, fail, redirect } from "@sveltejs/kit";
 import type { Actions, PageServerLoad } from "./$types";
 import { findAward } from "#/models/awards.server.ts";
+import { createAwardSlug } from "#/utils/award-url.ts";
 import {
 	AwardError,
 	closeManagedAward,
@@ -21,7 +22,9 @@ export const load: PageServerLoad = ({ locals, params, url }) => {
 	if (!award)
 		error(404, "No se encontró el award.");
 
-	const publicUrl = award.public_token ? new URL(`/vote/${award.public_token}`, url.origin).href : null;
+	const publicUrl = award.public_token
+		? new URL(`/vote/${award.public_token}/${createAwardSlug(award.name)}`, url.origin).href
+		: null;
 
 	return { award, publicUrl };
 };
