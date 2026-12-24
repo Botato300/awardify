@@ -17,8 +17,11 @@
 	let dialogVideo = $state<HTMLVideoElement>();
 	let stepHeading = $state<HTMLHeadingElement>();
 	let activeVideo = $derived(data.award.categories[activeVideoCategoryIndex]?.nominees[activeVideoIndex]);
-	let totalSteps = $derived(data.award.categories.length + 1);
 	let isReviewStep = $derived(currentStep === data.award.categories.length);
+	let reviewVideos = $derived(data.award.categories.flatMap((category, categoryIndex) => {
+		const nomineeIndex = category.nominees.findIndex((nominee) => nominee.id === selectedNominees[category.id]);
+		return nomineeIndex < 0 ? [] : [{ categoryIndex, nomineeIndex }];
+	}));
 
 	async function goToStep(step: number): Promise<void> {
 		currentStep = step;
@@ -45,6 +48,19 @@
 	}
 
 	async function changeVideo(offset: number): Promise<void> {
+		if (isReviewStep) {
+			const currentIndex = reviewVideos.findIndex((video) =>
+				video.categoryIndex === activeVideoCategoryIndex && video.nomineeIndex === activeVideoIndex
+			);
+			if (currentIndex < 0 || reviewVideos.length < 2) return;
+
+			const nextVideo = reviewVideos[(currentIndex + offset + reviewVideos.length) % reviewVideos.length];
+			activeVideoCategoryIndex = nextVideo.categoryIndex;
+			activeVideoIndex = nextVideo.nomineeIndex;
+			await playActiveVideo();
+			return;
+		}
+
 		const nominees = data.award.categories[activeVideoCategoryIndex]?.nominees ?? [];
 		activeVideoIndex = (activeVideoIndex + offset + nominees.length) % nominees.length;
 		await playActiveVideo();
@@ -241,8 +257,12 @@
 		<div class="modal-box vote-modal-box">
 			<div class="mb-4 flex items-start justify-between gap-3">
 				<div class="min-w-0">
-					<p class="text-sm text-base-content/70">{data.award.categories[activeVideoCategoryIndex].name}</p>
-					<h2 id="nominee-video-title" class="truncate text-xl font-bold">{activeVideo.name}</h2>
+					<p class="truncate text-sm font-extrabold uppercase text-(--color-primary)">
+						{data.award.categories[activeVideoCategoryIndex].name}
+					</p>
+					<h2 id="nominee-video-title" class="mt-1 truncate text-xl font-bold text-(--color-text)">
+						{activeVideo.name}
+					</h2>
 				</div>
 				<button class="vote-button vote-button-secondary" type="button" onclick={() => videoDialog?.close()} aria-label="Cerrar video">
 					<XIcon size="1.1rem" aria-hidden="true" />
@@ -272,7 +292,7 @@
 					class="vote-button vote-button-outline"
 					type="button"
 					onclick={() => changeVideo(-1)}
-					disabled={data.award.categories[activeVideoCategoryIndex].nominees.length < 2}
+					disabled={(isReviewStep ? reviewVideos.length : data.award.categories[activeVideoCategoryIndex].nominees.length) < 2}
 				>
 					<CaretLeftIcon size="1rem" aria-hidden="true" />
 					Anterior
@@ -284,7 +304,7 @@
 					class="vote-button vote-button-outline"
 					type="button"
 					onclick={() => changeVideo(1)}
-					disabled={data.award.categories[activeVideoCategoryIndex].nominees.length < 2}
+					disabled={(isReviewStep ? reviewVideos.length : data.award.categories[activeVideoCategoryIndex].nominees.length) < 2}
 				>
 					Siguiente
 					<CaretRightIcon size="1rem" aria-hidden="true" />
