@@ -18,10 +18,12 @@
 	let stepHeading = $state<HTMLHeadingElement>();
 	let activeVideo = $derived(data.award.categories[activeVideoCategoryIndex]?.nominees[activeVideoIndex]);
 	let isReviewStep = $derived(currentStep === data.award.categories.length);
-	let reviewVideos = $derived(data.award.categories.flatMap((category, categoryIndex) => {
-		const nomineeIndex = category.nominees.findIndex((nominee) => nominee.id === selectedNominees[category.id]);
-		return nomineeIndex < 0 ? [] : [{ categoryIndex, nomineeIndex }];
-	}));
+	let reviewVideos = $derived(
+		data.award.categories.flatMap((category, categoryIndex) => {
+			const nomineeIndex = category.nominees.findIndex((nominee) => nominee.id === selectedNominees[category.id]);
+			return nomineeIndex < 0 ? [] : [{ categoryIndex, nomineeIndex }];
+		}),
+	);
 
 	async function goToStep(step: number): Promise<void> {
 		currentStep = step;
@@ -49,9 +51,7 @@
 
 	async function changeVideo(offset: number): Promise<void> {
 		if (isReviewStep) {
-			const currentIndex = reviewVideos.findIndex((video) =>
-				video.categoryIndex === activeVideoCategoryIndex && video.nomineeIndex === activeVideoIndex
-			);
+			const currentIndex = reviewVideos.findIndex((video) => video.categoryIndex === activeVideoCategoryIndex && video.nomineeIndex === activeVideoIndex);
 			if (currentIndex < 0 || reviewVideos.length < 2) return;
 
 			const nextVideo = reviewVideos[(currentIndex + offset + reviewVideos.length) % reviewVideos.length];
@@ -236,7 +236,7 @@
 								</div>
 								<div class="p-3">
 									<h3 class="text-sm font-medium text-base-content/70">{category.name}</h3>
-									<p class="mt-1 font-semibold">{nominee?.name}</p>
+									<p class="mt-1 font-semibold uppercase">{nominee?.name}</p>
 								</div>
 							</article>
 						{/each}
@@ -260,7 +260,7 @@
 					<p class="truncate text-sm font-extrabold uppercase text-(--color-primary)">
 						{data.award.categories[activeVideoCategoryIndex].name}
 					</p>
-					<h2 id="nominee-video-title" class="mt-1 truncate text-xl font-bold text-(--color-text)">
+					<h2 id="nominee-video-title" class="mt-1 uppercase truncate text-xl font-bold text-(--color-text)">
 						{activeVideo.name}
 					</h2>
 				</div>
