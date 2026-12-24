@@ -193,8 +193,8 @@
 		Ir atrás
 	</a>
 	<div class="mt-4 flex flex-wrap items-center justify-between gap-4">
-		<h1 class="min-w-0 flex-1 truncate text-3xl font-bold">{data.award.name}</h1>
-		<span class="badge {data.award.status === 'open' ? 'badge-success' : 'badge-info'}">
+		<h1 class="min-w-0 flex-1 truncate text-3xl font-bold" title={data.award.name}>{data.award.name}</h1>
+		<span class="badge {data.award.status === 'open' ? 'badge-success' : data.award.status === 'closed' ? 'badge-error' : 'badge-info'}">
 			{data.award.status === "open" ? "Votación abierta" : data.award.status === "closed" ? "Votación cerrada" : "Sin publicar"}
 		</span>
 	</div>

@@ -114,8 +114,8 @@
 					<article class="card min-w-0 w-full border border-base-300 bg-base-100 shadow-sm">
 						<div class="card-body min-w-0 gap-4">
 							<div class="flex items-start justify-between gap-3">
-								<div>
-									<h2 class="card-title min-w-0 max-w-full"><span class="block min-w-0 max-w-full truncate">{visibleAward.name}</span></h2>
+								<div class="min-w-0 flex-1">
+										<h2 class="card-title min-w-0 max-w-full"><span class="block min-w-0 max-w-full truncate" title={visibleAward.name}>{visibleAward.name}</span></h2>
 									<span
 										class="badge badge-soft mt-2 {award.status === 'draft'
 											? 'badge-info'
