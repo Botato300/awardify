@@ -5,6 +5,7 @@
 	import ArrowLeftIcon from "phosphor-svelte/lib/ArrowLeftIcon";
 	import PencilSimpleIcon from "phosphor-svelte/lib/PencilSimpleIcon";
 	import DotsThreeVerticalIcon from "phosphor-svelte/lib/DotsThreeVerticalIcon";
+	import CopyIcon from "phosphor-svelte/lib/CopyIcon";
 	import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 
 	import type { PageProps } from "./$types";
@@ -67,12 +68,12 @@
 		highlightTimeout = setTimeout(() => (highlightedCategoryId = null), 1500);
 	}
 
-	async function copyPublicLink(): Promise<void> {
-		if (!data.publicUrl) return;
+	async function copyLink(url: string | null, linkName: string): Promise<void> {
+		if (!url) return;
 
 		try {
-			await navigator.clipboard.writeText(data.publicUrl);
-			toastNotification.success("Enlace copiado");
+			await navigator.clipboard.writeText(url);
+			toastNotification.success(`Enlace de ${linkName} copiado`);
 		} catch {
 			toastNotification.error("No se pudo copiar el enlace");
 		}
@@ -240,7 +241,17 @@
 					<h2 id="public-link-title" class="card-title">{data.award.status === "open" ? "Comparte el enlace de votación" : "Enlace del award"}</h2>
 
 					{#if data.publicUrl}
-						<a class="break-all text-sm link" target="_blank" href={data.publicUrl}>{data.publicUrl}</a>
+						<div class="flex items-center gap-2">
+							<a class="min-w-0 break-all text-sm link" target="_blank" href={data.publicUrl}>{data.publicUrl}</a>
+							<button
+								class="btn btn-ghost btn-sm btn-square shrink-0"
+								type="button"
+								aria-label="Copiar enlace de votación"
+								onclick={() => copyLink(data.publicUrl, "votación")}
+							>
+								<CopyIcon size={18} aria-hidden="true" />
+							</button>
+						</div>
 					{/if}
 
 					{#if data.award.status === "open"}
@@ -250,7 +261,17 @@
 					{#if data.winnersUrl}
 						<div class="mt-3">
 							<h2 class="card-title">Enlace para ver ganadores</h2>
-							<a class="break-all text-sm link" target="_blank" href={data.winnersUrl}>{data.winnersUrl}</a>
+							<div class="flex items-center gap-2">
+								<a class="min-w-0 break-all text-sm link" target="_blank" href={data.winnersUrl}>{data.winnersUrl}</a>
+								<button
+									class="btn btn-ghost btn-sm btn-square shrink-0"
+									type="button"
+									aria-label="Copiar enlace de ganadores"
+									onclick={() => copyLink(data.winnersUrl, "ganadores")}
+								>
+									<CopyIcon size={18} aria-hidden="true" />
+								</button>
+							</div>
 						</div>
 					{/if}
 
@@ -258,7 +279,6 @@
 					{#if form?.reopenMessage}<p class="text-sm text-error" role="alert">{form.reopenMessage}</p>{/if}
 				</div>
 				<div class="flex shrink-0 flex-wrap gap-2">
-					<button class="btn btn-outline" type="button" onclick={copyPublicLink}>Copiar enlace</button>
 					{#if data.award.status === "open"}
 						<button class="btn btn-error btn-outline" type="button" onclick={() => closeVotingDialog.showModal()}>Cerrar votación</button>
 					{:else}
