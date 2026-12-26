@@ -25,8 +25,11 @@ export const load: PageServerLoad = ({ locals, params, url }) => {
 	const publicUrl = award.public_token
 		? new URL(`/vote/${award.public_token}/${createAwardSlug(award.name)}`, url.origin).href
 		: null;
+	const winnersUrl = award.public_token
+		? new URL(`/winners/${award.public_token}/${createAwardSlug(award.name)}`, url.origin).href
+		: null;
 
-	return { award, publicUrl };
+	return { award, publicUrl, winnersUrl };
 };
 
 export const actions: Actions = {

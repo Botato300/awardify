@@ -243,12 +243,19 @@
 						<a class="break-all text-sm link" target="_blank" href={data.publicUrl}>{data.publicUrl}</a>
 					{/if}
 
-					{#if form?.closeMessage}<p class="text-sm text-error" role="alert">{form.closeMessage}</p>{/if}
-					{#if form?.reopenMessage}<p class="text-sm text-error" role="alert">{form.reopenMessage}</p>{/if}
-
 					{#if data.award.status === "open"}
 						<p class="text-sm text-base-content/70">Las categorías y los nominados están bloqueados mientras la publicación está abierta.</p>
 					{/if}
+
+					{#if data.winnersUrl}
+						<div class="mt-3">
+							<h2 class="card-title">Enlace para ver ganadores</h2>
+							<a class="break-all text-sm link" target="_blank" href={data.winnersUrl}>{data.winnersUrl}</a>
+						</div>
+					{/if}
+
+					{#if form?.closeMessage}<p class="text-sm text-error" role="alert">{form.closeMessage}</p>{/if}
+					{#if form?.reopenMessage}<p class="text-sm text-error" role="alert">{form.reopenMessage}</p>{/if}
 				</div>
 				<div class="flex shrink-0 flex-wrap gap-2">
 					<button class="btn btn-outline" type="button" onclick={copyPublicLink}>Copiar enlace</button>
@@ -436,7 +443,8 @@
 <dialog bind:this={closeVotingDialog} class="modal" aria-labelledby="close-voting-title">
 	<div class="modal-box">
 		<h2 id="close-voting-title" class="text-lg font-bold">Cerrar votación</h2>
-		<p class="pt-4">Al cerrar, nadie podrá enviar nuevos votos.</p>
+		<p class="pt-4">Al cerrar la votación, nadie podrá enviar nuevos votos.</p>
+		<p>Una vez cerrada, los resultados se revelarán.</p>
 		<div class="modal-action flex-wrap">
 			<form method="dialog"><button class="btn" type="submit">Seguir recibiendo votos</button></form>
 			<form method="POST" action="?/closeVoting"><button class="btn btn-error" type="submit">Cerrar votación</button></form>

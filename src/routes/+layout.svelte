@@ -5,11 +5,13 @@
 
 	import type { LayoutProps } from "./$types";
 
+	const pathsExcludedFromLayout = ["/vote/", "/winners/"];
+
 	let { children }: LayoutProps = $props();
-	let isVotingPage = $derived(page.url.pathname.startsWith("/vote/"));
+	let hideSiteChrome = $derived(pathsExcludedFromLayout.some((path) => page.url.pathname.startsWith(path)));
 </script>
 
-{#if !isVotingPage}
+{#if !hideSiteChrome}
 	<header class="p-2">
 		<a href="/" class="flex items-center max-w-fit link no-underline">
 			<img src={logo} width="64" height="64" alt="Logo de Awardify" class="h-16 w-16 object-contain" />
@@ -19,7 +21,7 @@
 {/if}
 <main>{@render children()}</main>
 
-{#if !isVotingPage}
+{#if !hideSiteChrome}
 	<footer class="footer sm:footer-horizontal bg-neutral text-neutral-content items-center py-4 px-6">
 		<div class="flex items-center">
 			<img src={logo} width="64" height="64" alt="Logo de Awardify" class="h-16 w-16 object-contain" />

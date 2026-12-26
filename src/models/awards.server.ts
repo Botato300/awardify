@@ -379,6 +379,48 @@ export function getPublicAward(publicToken: string): PublicAward | null {
 	};
 }
 
+export function getPublicWinners(publicToken: string): (Pick<PublicAward, "name" | "status"> & {
+	categories: (Category & { nominees: (Nominee & { votes: number; videos: Video[] })[] })[]
+}) | null {
+	const award = database.prepare(`
+		SELECT id, name, status FROM awards
+		WHERE public_token = ? AND status IN ('open', 'closed')
+	`).get(publicToken) as (Pick<PublicAward, "name" | "status"> & { id: string }) | undefined;
+	if (!award)
+		return null;
+	if (award.status === "open")
+		return { name: award.name, status: award.status, categories: [] };
+
+	const categories = database.prepare(`
+		SELECT id, name, created_at FROM categories
+		WHERE award_id = ? ORDER BY created_at
+	`).all(award.id) as Category[];
+	const nomineesForCategory = database.prepare(`
+		SELECT nominees.id, nominees.name, nominees.created_at, COUNT(votes.nominee_id) AS votes
+		FROM nominees
+		LEFT JOIN votes ON votes.nominee_id = nominees.id AND votes.award_id = ?
+		WHERE nominees.category_id = ?
+		GROUP BY nominees.id
+		ORDER BY nominees.created_at
+	`);
+	const videosForNominee = database.prepare(`
+		SELECT id, mime_type, size_bytes, created_at FROM videos
+		WHERE nominee_id = ? ORDER BY created_at
+	`);
+
+	return {
+		name: award.name,
+		status: award.status,
+		categories: categories.map((category) => ({
+			...category,
+			nominees: (nomineesForCategory.all(award.id, category.id) as (Nominee & { votes: number })[]).map((nominee) => ({
+				...nominee,
+				videos: videosForNominee.all(nominee.id) as Video[]
+			}))
+		}))
+	};
+}
+
 export function hasVoterSubmitted(publicToken: string, voterTokenHash: string): boolean {
 	const result = database.prepare(`
 		SELECT 1 FROM votes
