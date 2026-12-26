@@ -231,7 +231,7 @@
 						</div>
 					{/if}
 				</div>
-				<button class="btn btn-primary shrink-0" type="button" onclick={startPublishing}> Publicar award </button>
+				<button class="btn btn-primary shrink-0" type="button" onclick={startPublishing}>Publicar award</button>
 			</div>
 		</section>
 	{:else}
@@ -255,7 +255,7 @@
 					{/if}
 
 					{#if data.award.status === "open"}
-						<p class="text-sm text-base-content/70">Las categorías y los nominados están bloqueados mientras la publicación está abierta.</p>
+						<p class="text-sm text-base-content/70">Las categorías y los nominados están bloqueados mientras la votación esté abierta.</p>
 					{/if}
 
 					{#if data.winnersUrl}
