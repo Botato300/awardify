@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Nominee, Video } from "#/models/award.ts";
+	import TrophyIcon from "phosphor-svelte/lib/TrophyIcon";
 
 	type Winner = Pick<Nominee, "id" | "name"> & {
 		videos: Pick<Video, "id" | "mime_type">[];
@@ -16,6 +17,7 @@
 	<header class="result-header">
 		<h2 class="category-name">{categoryName}</h2>
 		<span class="result-badge" class:is-tie={isTie} class:no-votes={winners.length === 0}>
+			<TrophyIcon size={16} weight="fill" aria-hidden="true" />
 			{isTie ? "Empate" : winners.length === 0 ? "Sin votos" : "Ganador"}
 		</span>
 	</header>
@@ -88,14 +90,15 @@
 		overflow-wrap: anywhere;
 	}
 	.result-badge {
-		flex: none;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
 		border: 1px solid #dcba69;
 		background: #dcba69;
-		padding: 0.3rem 0.65rem;
+		padding: 0.3rem 0.6rem;
 		color: #101010;
 		font-size: 0.7rem;
-		font-weight: 850;
-		letter-spacing: 0.06em;
+		font-weight: 800;
 		text-transform: uppercase;
 	}
 	.result-badge.is-tie {
@@ -113,6 +116,7 @@
 		font-weight: 700;
 		line-height: 1.05;
 		overflow-wrap: anywhere;
+		text-transform: uppercase;
 	}
 	.winner-video {
 		display: block;

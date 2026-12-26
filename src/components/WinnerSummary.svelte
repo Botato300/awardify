@@ -165,6 +165,7 @@
 	}
 	.winner-name,
 	.tie-winner-option {
+		text-transform: uppercase;
 	}
 	.winner-name {
 		margin: 0;

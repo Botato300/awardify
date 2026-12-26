@@ -1,10 +1,15 @@
 <script lang="ts">
 	import { enhance } from "$app/forms";
 	import { tick } from "svelte";
+
+	import FallingParticles from "#/components/FallingParticles.svelte";
+
 	import PlayIcon from "phosphor-svelte/lib/PlayIcon";
 	import CaretLeftIcon from "phosphor-svelte/lib/CaretLeftIcon";
 	import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
+	import TrophyIcon from "phosphor-svelte/lib/TrophyIcon";
 	import XIcon from "phosphor-svelte/lib/XIcon";
+
 	import type { PageProps } from "./$types";
 
 	let { data, form }: PageProps = $props();
@@ -89,12 +94,16 @@
 	<meta name="description" content={`Vota en ${data.award.name} en Awardify.`} />
 </svelte:head>
 
-<section class="vote-page min-w-0 w-full flex-1">
+<section class="vote-page min-w-0 w-full flex-1" class:vote-page-submitted={isSubmitted}>
 	<div class="vote-content">
 		<header class="vote-heading">
-			<p class="vote-eyebrow">Votación</p>
-			<h1 class="award-title">{data.award.name}</h1>
+			<h1 class="award-title">
+				<TrophyIcon size={28} weight="regular" color="var(--color-primary)" aria-hidden="true" />
+				<span>{data.award.name}</span>
+			</h1>
 		</header>
+
+		<hr />
 
 		{#if form?.message}
 			<p class="vote-error" role="alert">{form.message}</p>
@@ -250,6 +259,7 @@
 			</form>
 		{/if}
 	</div>
+	<FallingParticles count={40} />
 </section>
 
 <dialog bind:this={videoDialog} class="modal vote-modal" aria-labelledby="nominee-video-title" onclose={closeVideoDialog}>
@@ -341,12 +351,15 @@
 		position: relative;
 		isolation: isolate;
 		color: var(--color-text);
-		background: radial-gradient(ellipse at 14% 18%, rgb(18 101 104 / 17%), transparent 30%), radial-gradient(ellipse at 87% 44%, rgb(10 91 97 / 18%), transparent 28%),
-			linear-gradient(145deg, #0d1718, #030707 65%);
+		background: var(--color-background);
 		font-family: "Poppins", sans-serif;
 	}
 	:global(h1, h2, h3, h4, h5, h6) {
 		font-family: "Lora", Georgia, serif;
+	}
+	:global(hr) {
+		border: none;
+		border-top: 1px solid rgba(244, 162, 97, 0.1);
 	}
 	.vote-page::-webkit-scrollbar {
 		width: 0.7rem;
@@ -360,10 +373,18 @@
 		background: var(--color-primary);
 	}
 	.vote-content {
+		position: relative;
+		z-index: 1;
 		width: 100%;
 		max-width: 1440px;
 		margin-inline: auto;
 		padding: 1rem 1.25rem 2rem;
+	}
+	.vote-page-submitted .vote-content {
+		display: flex;
+		min-height: 100dvh;
+		flex-direction: column;
+		padding-bottom: 4rem;
 	}
 	.vote-heading {
 		width: 100%;
@@ -379,12 +400,21 @@
 		text-transform: uppercase;
 	}
 	.award-title {
-		max-width: 1100px;
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		flex-wrap: wrap;
 		margin: 0.25rem 0 0;
-		font-size: clamp(1.25rem, 2vw, 1.75rem);
+		font-size: clamp(1rem, 5vw, 2rem);
 		font-weight: 750;
 		line-height: 1.2;
 		text-transform: uppercase;
+	}
+	.award-title-icon {
+		flex: 0 0 auto;
+		width: clamp(1.25rem, 3vw, 1.75rem);
+		height: auto;
+		color: var(--color-primary);
 	}
 	.vote-subtitle {
 		margin-top: 0.5rem;
@@ -399,7 +429,6 @@
 		display: block;
 		width: 100%;
 		margin-bottom: 2rem;
-		border-top: 1px solid rgb(255 255 255 / 18%);
 		padding-top: 1.5rem;
 	}
 	.category-title,
@@ -626,6 +655,11 @@
 	.vote-status-panel-body p {
 		width: 100%;
 		text-align: center;
+		color: rgb(247 245 240 / 75%);
+	}
+	.vote-page-submitted .vote-status-panel {
+		width: 100%;
+		margin: 4rem auto 0;
 	}
 	.vote-modal::backdrop {
 		background: rgb(0 0 0 / 82%);

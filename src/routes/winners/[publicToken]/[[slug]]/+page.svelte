@@ -4,6 +4,7 @@
 	import FallingParticles from "#/components/FallingParticles.svelte";
 	import WinnerResult from "#/components/WinnerResult.svelte";
 	import WinnerSummary from "#/components/WinnerSummary.svelte";
+	import TrophyIcon from "phosphor-svelte/lib/TrophyIcon";
 	import type { PageProps } from "./$types";
 
 	let { data }: PageProps = $props();
@@ -122,8 +123,12 @@
 <div class="winners-page">
 	<div class="winners-content">
 		<header class="winners-heading">
-			<h1>{data.award.name}</h1>
+			<h1>
+				<TrophyIcon size={28} weight="regular" color="var(--color-primary)" aria-hidden="true" />
+				<span>{data.award.name}</span>
+			</h1>
 		</header>
+		<hr />
 
 		{#if data.award.status === "open"}
 			<section class="winners-panel" role="status">
@@ -160,7 +165,7 @@
 			</section>
 		{/if}
 	</div>
-	<FallingParticles />
+	<FallingParticles count={60} />
 </div>
 {#if isFlashing}
 	<div class="flashbang-overlay" aria-hidden="true"></div>
@@ -223,10 +228,18 @@
 		text-transform: uppercase;
 	}
 	.winners-heading h1 {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		flex-wrap: wrap;
 		margin: 0;
 		font-size: clamp(1rem, 5vw, 2rem);
 		font-weight: 700;
 		line-height: 1;
+	}
+	.winners-content > hr {
+		border: none;
+		border-top: 1px solid rgb(244 162 97 / 10%);
 	}
 	.winners-panel,
 	.reveal-stage {
@@ -235,7 +248,13 @@
 		text-align: center;
 	}
 	.winners-panel {
+		width: 100%;
+		max-width: 800px;
+		margin: 4rem auto 0;
 		padding: clamp(1rem, 2vw, 2rem);
+	}
+	.winners-panel p {
+		color: rgb(247 245 240 / 75%);
 	}
 	.winners-panel h2,
 	.reveal-stage h2 {
@@ -243,8 +262,8 @@
 		font-size: clamp(2rem, 6vw, 4rem);
 		line-height: 1.05;
 	}
-	.winners-panel > p:not(.winners-eyebrow) {
-		color: rgb(247 245 240 / 72%);
+	.winners-panel h2 {
+		font-size: 2rem;
 	}
 	.reveal-stage {
 		align-self: center;
