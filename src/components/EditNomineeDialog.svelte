@@ -2,7 +2,7 @@
 	import { enhance, type SubmitFunction } from "$app/forms";
 
 	import PencilSimpleIcon from "phosphor-svelte/lib/PencilSimpleIcon";
-	import UploadSimpleIcon from "phosphor-svelte/lib/UploadSimpleIcon";
+	import NomineeVideoField from "./NomineeVideoField.svelte";
 
 	import type { Nominee, Video } from "#/models/award.ts";
 
@@ -25,44 +25,20 @@
 	} = $props();
 
 	let dialog: HTMLDialogElement;
-	let videoInput: HTMLInputElement;
 	let nomineeName = $state("");
 	let selectedVideo = $state<File | null>(null);
-	let previewUrl = $state<string | null>(null);
 	let message = $state("");
 
 	function openDialog(): void {
 		nomineeName = nominee.name;
 		selectedVideo = null;
 		message = "";
-		clearPreview();
-		videoInput.value = "";
 		dialog.showModal();
 	}
 
-	function selectVideo(event: Event): void {
-		const input = event.currentTarget as HTMLInputElement;
-		selectedVideo = input.files?.[0] ?? null;
-		clearPreview();
-		if (selectedVideo) previewUrl = URL.createObjectURL(selectedVideo);
-		message = selectedVideo && selectedVideo.size > MAX_VIDEO_SIZE ? "El video supera el límite de 300 MB." : "";
-	}
-
-	function clearPreview(): void {
-		if (previewUrl) URL.revokeObjectURL(previewUrl);
-
-		previewUrl = null;
-	}
-
 	function resetForm(): void {
-		clearPreview();
 		selectedVideo = null;
 		message = "";
-		videoInput.value = "";
-	}
-
-	function openVideoPicker(): void {
-		videoInput.click();
 	}
 
 	const enhanceNomineeUpdate: SubmitFunction = ({ cancel }) => {
@@ -116,44 +92,13 @@
 					maxlength="100"
 				/>
 			</label>
-			<input bind:this={videoInput} class="hidden" type="file" accept="video/mp4,video/webm,.mp4,.webm" onchange={selectVideo} />
-			<div class="flex flex-col gap-2">
-				{#if selectedVideo && previewUrl}
-					<p class="text-sm text-gray-500">Vista previa del nuevo video</p>
-					<video
-						class="aspect-video w-full rounded-box bg-black"
-						controls
-						controlslist="nodownload noplaybackrate"
-						disablepictureinpicture
-						preload="metadata"
-						aria-label="Vista previa del video seleccionado"
-					>
-						<source src={previewUrl} />
-					</video>
-				{:else if videos.length > 0}
-					<p class="text-sm text-gray-500">Video actual</p>
-					{#each videos as video (video.id)}
-						<video
-							class="aspect-video w-full rounded-box bg-black"
-							controls
-							controlslist="nodownload noplaybackrate"
-							disablepictureinpicture
-							preload="metadata"
-							aria-label="Video actual del nominado"
-						>
-							<source src={`/media/${video.id}`} type={video.mime_type} />
-						</video>
-					{/each}
-				{:else}
-					<p class="text-sm text-gray-500">Este nominado todavía no tiene un video.</p>
-				{/if}
-
-				<button class="btn btn-outline self-center" type="button" onclick={openVideoPicker}>
-					<UploadSimpleIcon size="1rem" />
-					Cambiar video
-				</button>
-				<p class="text-center text-sm text-gray-500">Solo se permiten videos en formato .mp4 o .webm de hasta 300 MB</p>
-			</div>
+			<NomineeVideoField
+				bind:selectedVideo
+				{videos}
+				showCurrentVideos
+				buttonLabel="Cambiar video"
+				selectedLabel="Vista previa del nuevo video"
+			/>
 			<div class="modal-action flex-wrap">
 				<button class="btn" type="button" onclick={() => dialog.close()}>Cancelar</button>
 				<button class="btn btn-primary" type="submit" disabled={!nomineeName.trim() || Boolean(selectedVideo && selectedVideo.size > MAX_VIDEO_SIZE)}>

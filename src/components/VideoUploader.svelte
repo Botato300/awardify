@@ -168,7 +168,7 @@
 			</video>
 		{/each}
 	{:else if !isBusy}
-		<p class="text-sm text-gray-500">Todavía no tiene videos.</p>
+		<p class="text-sm text-gray-500 text-center">Todavía no tiene un video.</p>
 	{/if}
 
 	{#if isBusy}

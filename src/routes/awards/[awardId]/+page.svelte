@@ -389,9 +389,6 @@
 									</Dropdown>
 								{/if}
 							</div>
-							{#if isCategoryUploading}
-								<p class="w-full text-right text-sm text-gray-500">Espera a que termine la subida para eliminar la categoría.</p>
-							{/if}
 						</div>
 
 						{#if visibleNominees.length === 0}
