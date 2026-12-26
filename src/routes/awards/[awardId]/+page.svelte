@@ -40,6 +40,7 @@
 	let categoryToEdit = $state<string | null>(null);
 	let categoryEditName = $state("");
 	let categoryEditMessage = $state("");
+	let reopenMessage = $state("");
 	let categoryNameOverrides = $state<Record<string, string>>({});
 	let pendingNominees = $state<PendingNominee[]>([]);
 	let pendingVideoReplacements = $state<PendingVideoReplacement[]>([]);
@@ -131,6 +132,22 @@
 
 		if (!isUploading) uploadingNomineeIds = uploadingNomineeIds.filter((id) => id !== nomineeId);
 	}
+
+	const enhanceVotingReopen: SubmitFunction = ({ cancel }) => {
+		if (uploadingNomineeIds.length > 0) {
+			reopenMessage = "Hay una subida de video en curso. Espera a que termine antes de reabrir.";
+			cancel();
+			return;
+		}
+
+		reopenMessage = "";
+		return async ({ result, update }) => {
+			if (result.type === "failure") reopenMessage = result.data?.reopenMessage ?? "No se pudo reabrir la votación. Intenta de nuevo.";
+			else if (result.type === "redirect") reopenVotingDialog.close();
+
+			await update({ reset: false, invalidateAll: false });
+		};
+	};
 
 	function finishInitialUpload(nomineeId: string): void {
 		pendingNominees = pendingNominees.filter((pending) => pending.nominee.id !== nomineeId);
@@ -282,7 +299,16 @@
 					{#if data.award.status === "open"}
 						<button class="btn btn-error btn-outline" type="button" onclick={() => closeVotingDialog.showModal()}>Cerrar votación</button>
 					{:else}
-						<button class="btn btn-primary" type="button" onclick={() => reopenVotingDialog.showModal()}>Reabrir votación</button>
+						<button
+							class="btn btn-primary"
+							type="button"
+							onclick={() => {
+								reopenMessage = "";
+								reopenVotingDialog.showModal();
+							}}
+						>
+							Reabrir votación
+						</button>
 					{/if}
 				</div>
 			</div>
@@ -474,9 +500,14 @@
 	<div class="modal-box">
 		<h2 id="reopen-voting-title" class="text-lg font-bold">Reabrir votación</h2>
 		<p class="pt-4">Al reabrir, se eliminarán todos los votos registrados y comenzará una nueva ronda desde cero.</p>
+		{#if reopenMessage}
+			<p class="alert alert-error mt-4" role="alert">{reopenMessage}</p>
+		{/if}
 		<div class="modal-action flex-wrap">
 			<form method="dialog"><button class="btn" type="submit">Cancelar</button></form>
-			<form method="POST" action="?/reopenVoting"><button class="btn btn-primary" type="submit">Borrar votos y reabrir</button></form>
+			<form method="POST" action="?/reopenVoting" use:enhance={enhanceVotingReopen}>
+				<button class="btn btn-primary" type="submit">Borrar votos y reabrir</button>
+			</form>
 		</div>
 	</div>
 	<form method="dialog" class="modal-backdrop"><button aria-label="Cerrar diálogo">Cerrar</button></form>

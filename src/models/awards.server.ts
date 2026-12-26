@@ -1,4 +1,5 @@
 import type { Award, AwardManagement, Category, Nominee, PublicAward, Video } from "./award";
+import { VIDEO_UPLOAD_TTL } from "./uploads.server.ts";
 import database from "#/db/database.server.ts";
 
 function hasCategoryWithFewerThanTwoNominees(awardId: string): boolean {
@@ -13,6 +14,19 @@ function hasCategoryWithFewerThanTwoNominees(awardId: string): boolean {
 	`).get(awardId);
 
 	return Boolean(category);
+}
+
+function hasNomineeWithoutVideo(awardId: string): boolean {
+	const nominee = database.prepare(`
+		SELECT nominees.id
+		FROM nominees
+		JOIN categories ON categories.id = nominees.category_id
+		WHERE categories.award_id = ?
+		AND NOT EXISTS (SELECT 1 FROM videos WHERE videos.nominee_id = nominees.id)
+	LIMIT 1
+	`).get(awardId);
+
+	return Boolean(nominee);
 }
 
 export function listAwards(userId: number): Award[] {
@@ -38,6 +52,46 @@ export function updateAward(userId: number, awardId: string, name: string): bool
 		WHERE id = ? AND owner_user_id = ?
 	`).run(name, awardId, userId);
 	return result.changes === 1;
+}
+
+export function deleteAwardVideoUploads(userId: number, awardId: string): string[] {
+	const remove = database.transaction(() => {
+		const uploads = database.prepare(`
+			SELECT video_uploads.id
+			FROM video_uploads
+			JOIN nominees ON nominees.id = video_uploads.nominee_id
+			JOIN categories ON categories.id = nominees.category_id
+			JOIN awards ON awards.id = categories.award_id
+			WHERE awards.id = ? AND awards.owner_user_id = ?
+		`).all(awardId, userId) as { id: string }[];
+		const emptyNominees = database.prepare(`
+			SELECT DISTINCT nominees.id
+			FROM nominees
+			JOIN categories ON categories.id = nominees.category_id
+			JOIN awards ON awards.id = categories.award_id
+			JOIN video_uploads ON video_uploads.nominee_id = nominees.id
+			WHERE awards.id = ? AND awards.owner_user_id = ?
+			AND NOT EXISTS (SELECT 1 FROM videos WHERE videos.nominee_id = nominees.id)
+		`).all(awardId, userId) as { id: string }[];
+
+		database.prepare(`
+			DELETE FROM video_uploads
+			WHERE id IN (
+				SELECT video_uploads.id
+				FROM video_uploads
+				JOIN nominees ON nominees.id = video_uploads.nominee_id
+				JOIN categories ON categories.id = nominees.category_id
+				JOIN awards ON awards.id = categories.award_id
+				WHERE awards.id = ? AND awards.owner_user_id = ?
+			)
+		`).run(awardId, userId);
+		for (const nominee of emptyNominees)
+			database.prepare("DELETE FROM nominees WHERE id = ?").run(nominee.id);
+
+		return uploads.map((upload) => upload.id);
+	});
+
+	return remove.immediate();
 }
 
 export function deleteAward(
@@ -262,7 +316,7 @@ export function deleteNominee(
 	return remove.immediate();
 }
 
-export function publishAward(userId: number, awardId: string, publicToken: string): "not-found" | "incomplete" | "pending-upload" | "published" {
+export function publishAward(userId: number, awardId: string, publicToken: string, now: number): "not-found" | "incomplete" | "missing-video" | "pending-upload" | "published" {
 	const publish = database.transaction(() => {
 		const award = database.prepare(`
 			SELECT id, status FROM awards WHERE id = ? AND owner_user_id = ?
@@ -275,15 +329,17 @@ export function publishAward(userId: number, awardId: string, publicToken: strin
 		`).get(awardId) as { count: number };
 		if (categoryCount.count === 0 || hasCategoryWithFewerThanTwoNominees(awardId))
 			return "incomplete" as const;
+		if (hasNomineeWithoutVideo(awardId))
+			return "missing-video" as const;
 
 		const pendingUpload = database.prepare(`
 			SELECT video_uploads.id
 			FROM video_uploads
 			JOIN nominees ON nominees.id = video_uploads.nominee_id
 			JOIN categories ON categories.id = nominees.category_id
-			WHERE categories.award_id = ?
+			WHERE categories.award_id = ? AND video_uploads.updated_at > ?
 			LIMIT 1
-		`).get(awardId);
+		`).get(awardId, now - VIDEO_UPLOAD_TTL);
 		if (pendingUpload)
 			return "pending-upload" as const;
 
@@ -305,7 +361,7 @@ export function closeAward(userId: number, awardId: string): boolean {
 	return result.changes === 1;
 }
 
-export function reopenAward(userId: number, awardId: string): boolean | "incomplete" | "pending-upload" {
+export function reopenAward(userId: number, awardId: string, now: number): boolean | "incomplete" | "missing-video" | "pending-upload" {
 	const reopen = database.transaction(() => {
 		const award = database.prepare(`
 			SELECT id FROM awards
@@ -321,15 +377,17 @@ export function reopenAward(userId: number, awardId: string): boolean | "incompl
 
 		if (categoryCount.count === 0 || hasCategoryWithFewerThanTwoNominees(award.id))
 			return "incomplete" as const;
+		if (hasNomineeWithoutVideo(award.id))
+			return "missing-video" as const;
 
 		const pendingUpload = database.prepare(`
 			SELECT video_uploads.id
 			FROM video_uploads
 			JOIN nominees ON nominees.id = video_uploads.nominee_id
 			JOIN categories ON categories.id = nominees.category_id
-			WHERE categories.award_id = ?
+			WHERE categories.award_id = ? AND video_uploads.updated_at > ?
 			LIMIT 1
-		`).get(award.id);
+		`).get(award.id, now - VIDEO_UPLOAD_TTL);
 		if (pendingUpload)
 			return "pending-upload" as const;
 

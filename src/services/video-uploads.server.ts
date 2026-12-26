@@ -6,6 +6,7 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { fileTypeFromFile } from "file-type";
 import type { Video } from "#/models/award.ts";
+import { VIDEO_UPLOAD_TTL } from "#/models/uploads.server.ts";
 import { MAX_VIDEO_SIZE } from "./video-upload-limits";
 import {
 	completeVideoUploadChunk,
@@ -21,8 +22,6 @@ import {
 } from "#/models/uploads.server.ts";
 
 export const VIDEO_CHUNK_SIZE = 8 * 1024 * 1024;
-export const VIDEO_UPLOAD_TTL = 6 * 60 * 60 * 1000;
-
 const uploadsDirectory = resolve(process.cwd(), "data", "uploads");
 const stagingDirectory = join(uploadsDirectory, ".staging");
 const videosDirectory = join(uploadsDirectory, "videos");

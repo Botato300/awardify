@@ -33,9 +33,9 @@ export const load: PageServerLoad = ({ locals, params, url }) => {
 };
 
 export const actions: Actions = {
-	publish: ({ locals, params }) => {
+	publish: async ({ locals, params }) => {
 		try {
-			publishManagedAward(locals.user!.id, params.awardId);
+			await publishManagedAward(locals.user!.id, params.awardId);
 		} catch (error) {
 			if (error instanceof AwardError)
 				return fail(400, { publishMessage: error.message });
@@ -59,9 +59,9 @@ export const actions: Actions = {
 
 		redirect(303, `/awards/${params.awardId}`);
 	},
-	reopenVoting: ({ locals, params }) => {
+	reopenVoting: async ({ locals, params }) => {
 		try {
-			reopenManagedAward(locals.user!.id, params.awardId);
+			await reopenManagedAward(locals.user!.id, params.awardId);
 		} catch (error) {
 			if (error instanceof AwardError)
 				return fail(400, { reopenMessage: error.message });

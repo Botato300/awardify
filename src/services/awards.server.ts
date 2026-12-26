@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Nominee } from "#/models/award.ts";
-import { closeAward as closeAwardRecord, deleteAward as deleteAwardRecord, deleteCategory as deleteCategoryRecord, deleteNominee as deleteNomineeRecord, insertAward, insertCategory, insertNominee, listAwards, publishAward as publishAwardRecord, reopenAward as reopenAwardRecord, updateAward as updateAwardRecord, updateCategory as updateCategoryRecord, updateNominee as updateNomineeRecord } from "#/models/awards.server.ts";
-import { removeVideoFiles } from "./video-uploads.server";
+import { closeAward as closeAwardRecord, deleteAward as deleteAwardRecord, deleteAwardVideoUploads, deleteCategory as deleteCategoryRecord, deleteNominee as deleteNomineeRecord, insertAward, insertCategory, insertNominee, listAwards, publishAward as publishAwardRecord, reopenAward as reopenAwardRecord, updateAward as updateAwardRecord, updateCategory as updateCategoryRecord, updateNominee as updateNomineeRecord } from "#/models/awards.server.ts";
+import { cleanupExpiredVideoUploads, removeVideoFiles } from "./video-uploads.server";
 
 export class AwardError extends Error { }
 
@@ -40,14 +40,18 @@ export function renameAward(userId: number, awardId: string, name: string): void
 		throw new AwardError("No se encontró el award o no tienes permiso para modificarlo.");
 }
 
-export function publishManagedAward(userId: number, awardId: string): string {
+export async function publishManagedAward(userId: number, awardId: string): Promise<string> {
+	await cleanupExpiredVideoUploads();
+	await removeVideoFiles([], deleteAwardVideoUploads(userId, awardId));
 	const publicToken = randomBytes(6).toString("base64url");
-	const result = publishAwardRecord(userId, awardId, publicToken);
+	const result = publishAwardRecord(userId, awardId, publicToken, Date.now());
 
 	if (result === "not-found")
 		throw new AwardError("No se encontró el award o ya fue publicado.");
 	if (result === "incomplete")
 		throw new AwardError("Crea al menos una categoría y agrega dos nominados como mínimo en cada una antes de publicar.");
+	if (result === "missing-video")
+		throw new AwardError("Todos los nominados deben tener un video antes de publicar.");
 	if (result === "pending-upload")
 		throw new AwardError("Espera a que terminen las subidas de video antes de publicar.");
 
@@ -59,11 +63,15 @@ export function closeManagedAward(userId: number, awardId: string): void {
 		throw new AwardError("No se encontró el award o la votación ya está cerrada.");
 }
 
-export function reopenManagedAward(userId: number, awardId: string): void {
-	const result = reopenAwardRecord(userId, awardId);
+export async function reopenManagedAward(userId: number, awardId: string): Promise<void> {
+	await cleanupExpiredVideoUploads();
+	await removeVideoFiles([], deleteAwardVideoUploads(userId, awardId));
+	const result = reopenAwardRecord(userId, awardId, Date.now());
 
 	if (result === "incomplete")
 		throw new AwardError("Crea al menos una categoría y agrega dos nominados como mínimo en cada una antes de reabrir.");
+	if (result === "missing-video")
+		throw new AwardError("Todos los nominados deben tener un video antes de reabrir.");
 
 	if (result === "pending-upload")
 		throw new AwardError("Espera a que terminen las subidas de video antes de reabrir.");

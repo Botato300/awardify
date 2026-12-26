@@ -2,6 +2,8 @@ import type { User } from "./user";
 import type { Video } from "./award";
 import database from "#/db/database.server.ts";
 
+export const VIDEO_UPLOAD_TTL = 10 * 60 * 1000;
+
 export type VideoUpload = {
 	id: string;
 	user_id: number;
