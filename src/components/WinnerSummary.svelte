@@ -165,7 +165,6 @@
 	}
 	.winner-name,
 	.tie-winner-option {
-		font-family: Georgia, "Times New Roman", serif;
 	}
 	.winner-name {
 		margin: 0;

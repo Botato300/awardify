@@ -343,6 +343,10 @@
 		color: var(--color-text);
 		background: radial-gradient(ellipse at 14% 18%, rgb(18 101 104 / 17%), transparent 30%), radial-gradient(ellipse at 87% 44%, rgb(10 91 97 / 18%), transparent 28%),
 			linear-gradient(145deg, #0d1718, #030707 65%);
+		font-family: "Poppins", sans-serif;
+	}
+	:global(h1, h2, h3, h4, h5, h6) {
+		font-family: "Lora", Georgia, serif;
 	}
 	.vote-page::-webkit-scrollbar {
 		width: 0.7rem;
@@ -377,7 +381,6 @@
 	.award-title {
 		max-width: 1100px;
 		margin: 0.25rem 0 0;
-		font-family: Georgia, "Times New Roman", serif;
 		font-size: clamp(1.25rem, 2vw, 1.75rem);
 		font-weight: 750;
 		line-height: 1.2;
@@ -402,7 +405,6 @@
 	.category-title,
 	.review-title {
 		margin: 0;
-		font-family: Georgia, "Times New Roman", serif;
 		font-size: clamp(2.5rem, 6vw, 4.5rem);
 		font-weight: 700;
 		line-height: 1.02;
@@ -618,7 +620,6 @@
 		width: 100%;
 		justify-content: center;
 		text-align: center;
-		font-family: Georgia, "Times New Roman", serif;
 		font-size: 2rem;
 		text-transform: uppercase;
 	}

@@ -196,6 +196,10 @@
 		isolation: isolate;
 		background: var(--color-background);
 		color: var(--color-text);
+		font-family: "Poppins", sans-serif;
+	}
+	:global(h1, h2, h3, h4, h5, h6) {
+		font-family: "Lora", Georgia, serif;
 	}
 	.winners-content {
 		display: flex;
@@ -220,7 +224,6 @@
 	}
 	.winners-heading h1 {
 		margin: 0;
-		font-family: Georgia, "Times New Roman", serif;
 		font-size: clamp(1rem, 5vw, 2rem);
 		font-weight: 700;
 		line-height: 1;
@@ -237,7 +240,6 @@
 	.winners-panel h2,
 	.reveal-stage h2 {
 		margin: 0.65rem auto 1rem;
-		font-family: Georgia, "Times New Roman", serif;
 		font-size: clamp(2rem, 6vw, 4rem);
 		line-height: 1.05;
 	}
@@ -289,6 +291,7 @@
 	.category-announcement {
 		max-width: 16ch;
 		font-size: clamp(2.5rem, 8vw, 5rem) !important;
+		font-weight: 500;
 		text-transform: uppercase;
 	}
 	.reveal-button {

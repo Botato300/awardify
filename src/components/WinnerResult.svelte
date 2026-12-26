@@ -109,7 +109,6 @@
 	}
 	.winner-name {
 		margin: 0.8rem 0 1.5rem;
-		font-family: Georgia, "Times New Roman", serif;
 		font-size: clamp(2.4rem, 7vw, 5rem);
 		font-weight: 700;
 		line-height: 1.05;
@@ -138,7 +137,6 @@
 		margin: 0;
 		padding: 0.9rem 1rem 1rem;
 		color: var(--color-text);
-		font-family: Georgia, "Times New Roman", serif;
 		font-size: clamp(1.5rem, 3vw, 2.25rem);
 		line-height: 1.1;
 		overflow-wrap: anywhere;
