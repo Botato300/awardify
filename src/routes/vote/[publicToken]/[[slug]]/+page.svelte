@@ -90,8 +90,9 @@
 </script>
 
 <svelte:head>
-	<title>Vota por {data.award.name} | Awardify</title>
-	<meta name="description" content={`Vota en ${data.award.name} en Awardify.`} />
+	<meta name="theme-color" content="#f4a261" />
+	<title>Votación de {data.award.name} | Awardify</title>
+	<meta name="description" content={`Vota para los awards de ${data.award.name}.`} />
 </svelte:head>
 
 <section class="vote-page min-w-0 w-full flex-1" class:vote-page-submitted={isSubmitted}>

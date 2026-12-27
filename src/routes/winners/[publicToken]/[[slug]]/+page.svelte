@@ -116,6 +116,7 @@
 </script>
 
 <svelte:head>
+	<meta name="theme-color" content="#f4a261" />
 	<title>Ganadores de {data.award.name} | Awardify</title>
 	<meta name="description" content={`Revelación de ganadores de ${data.award.name}.`} />
 </svelte:head>
