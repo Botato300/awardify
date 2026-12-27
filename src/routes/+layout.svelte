@@ -22,13 +22,13 @@
 <main>{@render children()}</main>
 
 {#if !hideSiteChrome}
-	<footer class="footer sm:footer-horizontal bg-neutral text-neutral-content items-center py-4 px-6">
-		<div class="flex items-center">
-			<img src={logo} width="64" height="64" alt="Logo de Awardify" class="h-16 w-16 object-contain" />
-			<p>Hecho por <a href="https://tomasbottari.com/" target="_blank" class="link">Tomás Bottari</a></p>
+	<footer class="footer flex flex-row flex-wrap items-center justify-between gap-2 bg-neutral px-3 py-4 text-neutral-content sm:px-6">
+		<div class="flex min-w-0 items-center gap-1">
+			<img src={logo} width="64" height="64" alt="Logo de Awardify" class="h-8 w-8 shrink-0 object-contain sm:h-16 sm:w-16" />
+			<p class="whitespace-nowrap text-sm">Hecho por <a href="https://tomasbottari.com/" target="_blank" class="link">Tomás Bottari</a></p>
 		</div>
 
-		<a href="https://github.com/Botato300/awardify" target="_blank" class="link flex items-center ml-auto">
+		<a href="https://github.com/Botato300/awardify" target="_blank" class="link ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap text-sm">
 			<svg width="24" height="24" viewBox="0 0 98 96" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
 				<path
 					fill-rule="evenodd"
