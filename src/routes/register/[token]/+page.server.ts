@@ -12,12 +12,16 @@ export const actions: Actions = {
 		const data = await request.formData();
 		const email = String(data.get("email") ?? "").trim().toLowerCase();
 		const password = String(data.get("password") ?? "");
+		const confirmPassword = String(data.get("confirmPassword") ?? "");
 
 		if (!/^\S+@\S+\.\S+$/.test(email) || email.length > 254)
 			return fail(400, { message: "Ingresa un email válido.", email });
 
 		if (password.length < 4 || password.length > 1024)
 			return fail(400, { message: "La contraseña debe tener entre 4 y 1024 caracteres.", email });
+
+		if (password !== confirmPassword)
+			return fail(400, { message: "Las contraseñas no coinciden.", email });
 
 		let user: Awaited<ReturnType<typeof registerWithInvitation>>;
 		try {
