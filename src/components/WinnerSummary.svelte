@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Category, Nominee, Video } from "#/models/award.ts";
-	import { TrophyIcon } from "phosphor-svelte";
+	import TrophyIcon from "phosphor-svelte/lib/TrophyIcon";
 
 	type Winner = Pick<Nominee, "id" | "name"> & {
 		videos: Pick<Video, "id" | "mime_type">[];
