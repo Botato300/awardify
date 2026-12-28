@@ -10,8 +10,9 @@ You need to have **NodeJS** and **pnpm** installed. Run these commands in your t
 ```bash 
 pnpm install --frozen-lockfile
 ```
+2. Create the `.env` file and set the environment variables (copy the .env.example file).
 
-2. Run the server:
+3. Run the server:
 ```bash
 pnpm dev
 ```
