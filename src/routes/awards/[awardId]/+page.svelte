@@ -106,6 +106,7 @@
 	}
 
 	function addPendingNominee(categoryId: string, nominee: Nominee, file: File): void {
+		publishAttempted = false;
 		pendingNominees = [...pendingNominees, { categoryId, nominee, file }];
 		setNomineeUploading(nominee.id, true);
 	}
@@ -165,6 +166,7 @@
 	}
 
 	function updateNominee(nominee: { id: string; name: string }, video: File | null): void {
+		publishAttempted = false;
 		nomineeNameOverrides = { ...nomineeNameOverrides, [nominee.id]: nominee.name };
 		if (!video) return;
 
@@ -194,6 +196,7 @@
 	const enhanceCategoryEdit: SubmitFunction = () => {
 		return async ({ result, update }) => {
 			if (result.type === "success" && result.data?.category) {
+				publishAttempted = false;
 				const category = result.data.category;
 				categoryNameOverrides = { ...categoryNameOverrides, [category.id]: category.name };
 				categoryToEdit = null;
@@ -207,6 +210,10 @@
 
 			await update({ refreshAll: false });
 		};
+	};
+
+	const enhanceCategoryCreate: SubmitFunction = () => {
+		publishAttempted = false;
 	};
 </script>
 
@@ -339,7 +346,7 @@
 	{/if}
 
 	{#if canEditContents}
-		<form method="POST" action="?/createCategory" use:enhance class="card mt-8 border border-base-300 bg-base-100 shadow-sm">
+		<form method="POST" action="?/createCategory" use:enhance={enhanceCategoryCreate} class="card mt-8 border border-base-300 bg-base-100 shadow-sm">
 			<div class="card-body gap-4">
 				<h2 class="card-title">Crear categoría</h2>
 				{#if form?.categoryCreateMessage}
