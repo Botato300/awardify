@@ -123,13 +123,13 @@ export function saveUploadedVideo(
 
 		const previousVideos = database.prepare(`
 			SELECT id, mime_type
-			FROM videos
+			FROM nominee_media
 			WHERE nominee_id = ?
 		`).all(video.nominee_id) as Pick<Video, "id" | "mime_type">[];
 
-		database.prepare("DELETE FROM videos WHERE nominee_id = ?").run(video.nominee_id);
+		database.prepare("DELETE FROM nominee_media WHERE nominee_id = ?").run(video.nominee_id);
 		database.prepare(`
-			INSERT INTO videos (id, nominee_id, mime_type, size_bytes, created_at)
+			INSERT INTO nominee_media (id, nominee_id, mime_type, size_bytes, created_at)
 			VALUES (?, ?, ?, ?, ?)
 		`).run(video.id, video.nominee_id, video.mime_type, video.size_bytes, video.created_at);
 
@@ -172,11 +172,11 @@ export function deleteExpiredVideoUpload(uploadId: string, expiresAfter: number)
 
 export function findVideoForOwner(user: User, videoId: string): (Video & { nominee_id: string }) | undefined {
 	return database.prepare(`
-		SELECT videos.id, videos.nominee_id, videos.mime_type, videos.size_bytes, videos.created_at
-		FROM videos
-		JOIN nominees ON nominees.id = videos.nominee_id
+		SELECT nominee_media.id, nominee_media.nominee_id, nominee_media.mime_type, nominee_media.size_bytes, nominee_media.created_at
+		FROM nominee_media
+		JOIN nominees ON nominees.id = nominee_media.nominee_id
 		JOIN categories ON categories.id = nominees.category_id
 		JOIN awards ON awards.id = categories.award_id
-		WHERE videos.id = ? AND awards.owner_user_id = ?
+		WHERE nominee_media.id = ? AND awards.owner_user_id = ?
 	`).get(videoId, user.id) as (Video & { nominee_id: string }) | undefined;
 }

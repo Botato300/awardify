@@ -30,6 +30,7 @@
 				<div class="winner-card-media">
 					{#if activeWinner && activeVideo}
 						{#key activeVideo.id}
+							{#if activeVideo.mime_type.startsWith("image/")}<img class="winner-list-video object-contain" src={`/media/${activeVideo.id}`} alt={`Imagen de ${activeWinner.name}`} />{:else}
 							<video
 								class="winner-list-video"
 								controls
@@ -42,6 +43,7 @@
 								<source src={`/media/${activeVideo.id}`} type={activeVideo.mime_type} />
 								Tu navegador no puede reproducir este video.
 							</video>
+							{/if}
 						{/key}
 					{:else if activeWinner}
 						<p class="video-unavailable">No hay video disponible para {activeWinner.name}.</p>

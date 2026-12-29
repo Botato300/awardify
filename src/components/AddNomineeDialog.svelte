@@ -6,7 +6,7 @@
 
 	import type { Nominee } from "#/models/award.ts";
 
-	import { MAX_VIDEO_SIZE } from "#/services/video-upload-limits.ts";
+	import { MAX_IMAGE_SIZE, MAX_VIDEO_SIZE } from "#/services/video-upload-limits.ts";
 
 	let {
 		category,
@@ -35,13 +35,13 @@
 	const enhanceNomineeCreation: SubmitFunction = ({ formData, cancel }) => {
 		const video = selectedVideo;
 		if (!video) {
-			message = "Selecciona un video para continuar.";
+			message = "Selecciona un video o una imagen para continuar.";
 			cancel();
 			return;
 		}
 
-		if (video.size > MAX_VIDEO_SIZE) {
-			message = "El video supera el límite de 300 MB.";
+		if (video.size > (video.type.startsWith("image/") ? MAX_IMAGE_SIZE : MAX_VIDEO_SIZE)) {
+			message = video.type.startsWith("image/") ? "La imagen supera el límite de 5 MB." : "El video supera el límite de 300 MB.";
 			cancel();
 			return;
 		}
@@ -96,7 +96,7 @@
 			<NomineeVideoField bind:selectedVideo />
 			<div class="modal-action flex-wrap">
 				<button class="btn" type="button" onclick={() => dialog.close()}>Cancelar</button>
-				<button class="btn btn-primary" type="submit" disabled={!nomineeName.trim() || !selectedVideo || selectedVideo.size > MAX_VIDEO_SIZE}>
+				<button class="btn btn-primary" type="submit" disabled={!nomineeName.trim() || !selectedVideo || selectedVideo.size > (selectedVideo.type.startsWith("image/") ? MAX_IMAGE_SIZE : MAX_VIDEO_SIZE)}>
 					Crear nominado
 				</button>
 			</div>

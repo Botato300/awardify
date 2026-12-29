@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { createReadStream, createWriteStream } from "node:fs";
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmdirSync } from "node:fs";
 import { mkdir, open, readdir, rename, rm, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { Readable, Transform } from "node:stream";
@@ -7,7 +7,7 @@ import { pipeline } from "node:stream/promises";
 import { fileTypeFromFile } from "file-type";
 import type { Video } from "#/models/award.ts";
 import { VIDEO_UPLOAD_TTL } from "#/models/uploads.server.ts";
-import { MAX_VIDEO_SIZE } from "./video-upload-limits";
+import { MAX_IMAGE_SIZE, MAX_VIDEO_SIZE } from "./video-upload-limits";
 import {
 	completeVideoUploadChunk,
 	deleteExpiredVideoUpload,
@@ -24,12 +24,38 @@ import {
 export const VIDEO_CHUNK_SIZE = 8 * 1024 * 1024;
 const uploadsDirectory = resolve(process.cwd(), "data", "uploads");
 const stagingDirectory = join(uploadsDirectory, ".staging");
-const videosDirectory = join(uploadsDirectory, "videos");
+const mediaDirectory = join(uploadsDirectory, "media");
+const legacyVideosDirectory = join(uploadsDirectory, "videos");
+const allowedMimeTypes: Video["mime_type"][] = ["video/mp4", "video/webm", "image/png", "image/jpeg", "image/webp", "image/avif"];
+
+function isAllowedMimeType(mimeType: string): mimeType is Video["mime_type"] {
+	return allowedMimeTypes.includes(mimeType as Video["mime_type"]);
+}
 
 export class UploadError extends Error {
 	constructor(message: string, public status: number) {
 		super(message);
 	}
+}
+
+export function migrateLegacyVideoFiles(): void {
+	if (!existsSync(legacyVideosDirectory))
+		return;
+
+	mkdirSync(mediaDirectory, { recursive: true });
+	for (const entry of readdirSync(legacyVideosDirectory, { withFileTypes: true })) {
+		if (!entry.isFile())
+			throw new Error(`Unexpected entry in legacy video uploads directory: ${entry.name}`);
+
+		const oldPath = join(legacyVideosDirectory, entry.name);
+		const newPath = join(mediaDirectory, entry.name);
+		if (existsSync(newPath))
+			throw new Error(`Cannot migrate upload because the destination already exists: ${entry.name}`);
+
+		renameSync(oldPath, newPath);
+	}
+
+	rmdirSync(legacyVideosDirectory);
 }
 
 function stagingPath(uploadId: string): string {
@@ -183,8 +209,10 @@ export async function finishVideoUpload(userId: number, uploadId: string): Promi
 			throw new UploadError("El tamaño final no coincide con el archivo original.", 400);
 
 		const fileType = await fileTypeFromFile(partialFile);
-		if (fileType?.mime !== "video/mp4" && fileType?.mime !== "video/webm")
-			throw new UploadError("Solo se permiten videos MP4 y WebM.", 415);
+		if (!fileType || !isAllowedMimeType(fileType.mime))
+			throw new UploadError("Formato no admitido. Usa MP4, WebM, PNG, JPG, WebP o AVIF.", 415);
+		if (fileType.mime.startsWith("image/") && fileInfo.size > MAX_IMAGE_SIZE)
+			throw new UploadError("El tamaño máximo permitido por imagen es 5 MB.", 413);
 
 		const video: Video & { nominee_id: string } = {
 			id: randomUUID(),
@@ -193,10 +221,10 @@ export async function finishVideoUpload(userId: number, uploadId: string): Promi
 			size_bytes: fileInfo.size,
 			created_at: Date.now()
 		};
-		const extension = fileType.mime === "video/mp4" ? ".mp4" : ".webm";
+		const extension = `.${fileType.ext}`;
 
-		await mkdir(videosDirectory, { recursive: true });
-		finalPath = join(videosDirectory, `${video.id}${extension}`);
+		await mkdir(mediaDirectory, { recursive: true });
+		finalPath = join(mediaDirectory, `${video.id}${extension}`);
 		await rename(partialFile, finalPath);
 		const previousVideos = saveUploadedVideo(userId, uploadId, video);
 		saved = true;
@@ -213,7 +241,7 @@ export async function finishVideoUpload(userId: number, uploadId: string): Promi
 			});
 		}
 
-		if (error instanceof UploadError && error.status === 415) {
+		if (error instanceof UploadError && (error.status === 415 || error.status === 413)) {
 			deleteVideoUpload(userId, uploadId);
 			await rm(staging, { recursive: true, force: true });
 		}
@@ -229,9 +257,12 @@ export async function cancelVideoUpload(userId: number, uploadId: string): Promi
 	await rm(stagingPath(uploadId), { recursive: true, force: true });
 }
 
-export function getVideoFilePath(video: Pick<Video, "id" | "mime_type">): string {
-	const extension = video.mime_type === "video/mp4" ? ".mp4" : ".webm";
-	return join(videosDirectory, `${video.id}${extension}`);
+export function getMediaFilePath(video: Pick<Video, "id" | "mime_type">): string {
+	const extensions: Record<Video["mime_type"], string> = {
+		"video/mp4": ".mp4", "video/webm": ".webm", "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/avif": ".avif"
+	};
+	const extension = extensions[video.mime_type];
+	return join(mediaDirectory, `${video.id}${extension}`);
 }
 
 export async function removeVideoFiles(
@@ -239,7 +270,7 @@ export async function removeVideoFiles(
 	uploadIds: string[]
 ): Promise<void> {
 	const results = await Promise.allSettled([
-		...videos.map((video) => rm(getVideoFilePath(video), { force: true })),
+		...videos.map((video) => rm(getMediaFilePath(video), { force: true })),
 		...uploadIds.map((uploadId) => rm(stagingPath(uploadId), { recursive: true, force: true }))
 	]);
 

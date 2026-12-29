@@ -51,9 +51,9 @@ export async function publishManagedAward(userId: number, awardId: string): Prom
 	if (result === "incomplete")
 		throw new AwardError("Crea al menos una categoría y agrega dos nominados como mínimo en cada una antes de publicar.");
 	if (result === "missing-video")
-		throw new AwardError("Todos los nominados deben tener un video antes de publicar.");
+		throw new AwardError("Todos los nominados deben tener un video o una imagen antes de publicar.");
 	if (result === "pending-upload")
-		throw new AwardError("Espera a que terminen las subidas de video antes de publicar.");
+		throw new AwardError("Espera a que terminen las subidas de medios antes de publicar.");
 
 	return publicToken;
 }
@@ -71,10 +71,10 @@ export async function reopenManagedAward(userId: number, awardId: string): Promi
 	if (result === "incomplete")
 		throw new AwardError("Crea al menos una categoría y agrega dos nominados como mínimo en cada una antes de reabrir.");
 	if (result === "missing-video")
-		throw new AwardError("Todos los nominados deben tener un video antes de reabrir.");
+		throw new AwardError("Todos los nominados deben tener un video o una imagen antes de reabrir.");
 
 	if (result === "pending-upload")
-		throw new AwardError("Espera a que terminen las subidas de video antes de reabrir.");
+		throw new AwardError("Espera a que terminen las subidas de medios antes de reabrir.");
 
 	if (!result)
 		throw new AwardError("No se encontró el award o la votación ya está abierta.");

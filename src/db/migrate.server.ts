@@ -1,8 +1,9 @@
 import type Database from "better-sqlite3";
 import * as initialSchema from "./migrations/001_initial_schema.ts";
 import * as nomineeImages from "./migrations/002_nominee_images.ts";
+import * as nomineeMediaTable from "./migrations/003_nominee_media_table.ts";
 
-const migrations = [initialSchema, nomineeImages].sort((left, right) => left.version - right.version);
+const migrations = [initialSchema, nomineeImages, nomineeMediaTable].sort((left, right) => left.version - right.version);
 
 export function migrateDatabase(database: Database.Database): void {
 	database.exec(`

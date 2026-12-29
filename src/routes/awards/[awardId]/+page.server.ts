@@ -128,7 +128,7 @@ export const actions: Actions = {
 		const categoryId = String(formData.get("categoryId") ?? "");
 		const name = String(formData.get("name") ?? "");
 		if (formData.get("videoSelected") !== "true")
-			return fail(400, { message: "Selecciona un video para continuar." });
+			return fail(400, { message: "Selecciona un video o una imagen para continuar." });
 
 		try {
 			const nominee = createNominee(user.id, categoryId, name);

@@ -6,7 +6,7 @@
 
 	import type { Nominee, Video } from "#/models/award.ts";
 
-	import { MAX_VIDEO_SIZE } from "#/services/video-upload-limits.ts";
+	import { MAX_IMAGE_SIZE, MAX_VIDEO_SIZE } from "#/services/video-upload-limits.ts";
 
 	let {
 		category,
@@ -42,8 +42,8 @@
 	}
 
 	const enhanceNomineeUpdate: SubmitFunction = ({ cancel }) => {
-		if (selectedVideo && selectedVideo.size > MAX_VIDEO_SIZE) {
-			message = "El video supera el límite de 300 MB.";
+		if (selectedVideo && selectedVideo.size > (selectedVideo.type.startsWith("image/") ? MAX_IMAGE_SIZE : MAX_VIDEO_SIZE)) {
+			message = selectedVideo.type.startsWith("image/") ? "La imagen supera el límite de 5 MB." : "El video supera el límite de 300 MB.";
 			cancel();
 			return;
 		}
@@ -96,12 +96,12 @@
 				bind:selectedVideo
 				{videos}
 				showCurrentVideos
-				buttonLabel="Cambiar video"
-				selectedLabel="Vista previa del nuevo video"
+				buttonLabel="Cambiar medio"
+				selectedLabel="Vista previa del nuevo medio"
 			/>
 			<div class="modal-action flex-wrap">
 				<button class="btn" type="button" onclick={() => dialog.close()}>Cancelar</button>
-				<button class="btn btn-primary" type="submit" disabled={!nomineeName.trim() || Boolean(selectedVideo && selectedVideo.size > MAX_VIDEO_SIZE)}>
+				<button class="btn btn-primary" type="submit" disabled={!nomineeName.trim() || Boolean(selectedVideo && selectedVideo.size > (selectedVideo.type.startsWith("image/") ? MAX_IMAGE_SIZE : MAX_VIDEO_SIZE))}>
 					Guardar cambios
 				</button>
 			</div>

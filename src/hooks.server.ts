@@ -2,8 +2,9 @@ import { redirect } from "@sveltejs/kit";
 import type { Handle, HandleServerError } from "@sveltejs/kit/hooks";
 import { getUserForSession } from "./services/auth.server";
 import { SESSION_COOKIE } from "./services/session-cookie.server";
-import { startVideoUploadCleanup } from "./services/video-uploads.server";
+import { migrateLegacyVideoFiles, startVideoUploadCleanup } from "./services/video-uploads.server";
 
+migrateLegacyVideoFiles();
 startVideoUploadCleanup();
 
 export const handle: Handle = async ({ event, resolve }) => {

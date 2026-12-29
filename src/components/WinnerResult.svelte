@@ -28,6 +28,7 @@
 				{@const tiedVideo = tiedWinner.videos[0]}
 				<article class="tie-winner-card">
 					{#if tiedVideo}
+						{#if tiedVideo.mime_type.startsWith("image/")}<img class="winner-video object-contain" src={`/media/${tiedVideo.id}`} alt={`Imagen de ${tiedWinner.name}`} />{:else}
 						<video
 							class="winner-video"
 							controls
@@ -40,6 +41,7 @@
 							<source src={`/media/${tiedVideo.id}`} type={tiedVideo.mime_type} />
 							Tu navegador no puede reproducir este video.
 						</video>
+						{/if}
 					{:else}
 						<p class="video-unavailable">No hay video disponible para {tiedWinner.name}.</p>
 					{/if}
@@ -50,6 +52,7 @@
 	{:else if winner}
 		<h3 class="winner-name">{winner.name}</h3>
 		{#if video}
+			{#if video.mime_type.startsWith("image/")}<img class="winner-video object-contain" src={`/media/${video.id}`} alt={`Imagen de ${winner.name}`} />{:else}
 			<video
 				class="winner-video"
 				controls
@@ -62,6 +65,7 @@
 				<source src={`/media/${video.id}`} type={video.mime_type} />
 				Tu navegador no puede reproducir este video.
 			</video>
+			{/if}
 		{:else}
 			<p class="video-unavailable">No hay video disponible para {winner.name}.</p>
 		{/if}

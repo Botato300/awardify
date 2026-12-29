@@ -135,7 +135,7 @@
 
 	const enhanceVotingReopen: SubmitFunction = ({ cancel }) => {
 		if (uploadingNomineeIds.length > 0) {
-			reopenMessage = "Hay una subida de video en curso. Espera a que termine antes de reabrir.";
+														reopenMessage = "Hay una subida de medio en curso. Espera a que termine antes de reabrir.";
 			cancel();
 			return;
 		}
@@ -242,7 +242,7 @@
 											{/each}
 										</ul>
 									{/if}
-									{#if uploadingNomineeIds.length > 0}<p>Espera a que terminen las subidas de video.</p>{/if}
+										{#if uploadingNomineeIds.length > 0}<p>Espera a que terminen las subidas de medios.</p>{/if}
 								{/if}
 							</div>
 						</div>
@@ -518,7 +518,7 @@
 		<h2 id="delete-category-title" class="text-lg font-bold">Eliminar categoría</h2>
 
 		<p class="pt-4">Categoría a eliminar: <span class="truncate font-semibold">{categoryToDelete?.name}</span></p>
-		<p>También se eliminarán todos sus nominados y videos.</p>
+		<p>También se eliminarán todos sus nominados y medios.</p>
 
 		{#if form?.categoryDeleteMessage}
 			<p class="alert alert-error" role="alert">{form.categoryDeleteMessage}</p>
@@ -544,7 +544,7 @@
 		<h2 id="delete-nominee-title" class="text-lg font-bold">Eliminar nominado</h2>
 
 		<p class="pt-4">Nominado a eliminar: <span class="truncate font-semibold">{nomineeToDelete?.name}</span></p>
-		<p>También se eliminará el video asociado.</p>
+		<p>También se eliminará el medio asociado.</p>
 
 		<div class="modal-action flex-wrap">
 			<form method="dialog">

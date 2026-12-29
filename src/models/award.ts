@@ -20,7 +20,7 @@ export type Nominee = {
 
 export type Video = {
 	id: string;
-	mime_type: "video/mp4" | "video/webm";
+	mime_type: "video/mp4" | "video/webm" | "image/png" | "image/jpeg" | "image/webp" | "image/avif";
 	size_bytes: number;
 	created_at: number;
 };

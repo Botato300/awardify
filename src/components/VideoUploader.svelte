@@ -4,7 +4,7 @@
 
 	import type { Video } from "#/models/award.ts";
 
-	import { MAX_VIDEO_SIZE } from "#/services/video-upload-limits.ts";
+	import { MAX_IMAGE_SIZE, MAX_VIDEO_SIZE } from "#/services/video-upload-limits.ts";
 
 	class UploadRequestError extends Error {}
 
@@ -58,8 +58,10 @@
 	}
 
 	async function uploadFile(file: File, initialUpload = false): Promise<void> {
-		if (file.size > MAX_VIDEO_SIZE) {
-			message = "El tamaño máximo permitido por video es 300 MB.";
+		const isImage = file.type.startsWith("image/");
+		const maxSize = isImage ? MAX_IMAGE_SIZE : MAX_VIDEO_SIZE;
+		if (file.size > maxSize) {
+			message = isImage ? "El tamaño máximo permitido por imagen es 5 MB." : "El tamaño máximo permitido por video es 300 MB.";
 			clearPreview();
 			isUploading = false;
 			onUploadingChange?.(nomineeId, false);
@@ -93,7 +95,7 @@
 
 			const upload = (await createResponse.json()) as { id: string; chunkSize: number; chunkCount: number };
 			uploadId = upload.id;
-			message = "Subiendo video...";
+			message = isImage ? "Subiendo imagen..." : "Subiendo video...";
 
 			for (let index = 0; index < upload.chunkCount; index++) {
 				const start = index * upload.chunkSize;
@@ -108,7 +110,7 @@
 				progress = Math.round(((index + 1) / upload.chunkCount) * 100);
 			}
 
-			message = "Verificando video...";
+			message = isImage ? "Verificando imagen..." : "Verificando video...";
 			const completeResponse = await fetch(`/api/uploads/${upload.id}/complete`, {
 				method: "POST",
 			});
@@ -121,7 +123,7 @@
 			pageRefreshed = true;
 		} catch (error) {
 			message = completed
-				? "El video se subió, pero no se pudo actualizar la página. Recárgala para ver los cambios."
+				? "El medio se subió, pero no se pudo actualizar la página. Recárgala para ver los cambios."
 				: error instanceof UploadRequestError
 					? error.message
 					: "No se pudo subir el video. Comprueba tu conexión e inténtalo de nuevo.";
@@ -144,7 +146,9 @@
 
 <div class="mt-5 flex min-w-0 w-full flex-col gap-3">
 	{#if previewUrl}
-		<video
+		{#if initialFile?.type.startsWith("image/")}
+			<img class="max-h-96 w-full rounded-box object-contain" src={previewUrl} alt="Vista previa de la imagen seleccionada" />
+		{:else}<video
 			class="aspect-video w-full max-w-full rounded-box bg-black"
 			controls
 			controlslist="nodownload noplaybackrate"
@@ -153,10 +157,12 @@
 			aria-label="Vista previa del video seleccionado"
 		>
 			<source src={previewUrl} />
-		</video>
+		</video>{/if}
 	{:else if videos.length > 0}
 		{#each videos as video (video.id)}
-			<video
+			{#if video.mime_type.startsWith("image/")}
+				<img class="max-h-96 w-full rounded-box object-contain" src={`/media/${video.id}`} alt="Imagen del nominado" />
+			{:else}<video
 				class="aspect-video w-full max-w-full rounded-box bg-black"
 				controls
 				controlslist="nodownload noplaybackrate"
@@ -165,10 +171,10 @@
 				aria-label="Video del nominado"
 			>
 				<source src={`/media/${video.id}`} type={video.mime_type} />
-			</video>
+			</video>{/if}
 		{/each}
 	{:else if !isBusy}
-		<p class="text-sm text-gray-500 text-center">Todavía no tiene un video.</p>
+		<p class="text-sm text-gray-500 text-center">Todavía no tiene un medio.</p>
 	{/if}
 
 	{#if isBusy}

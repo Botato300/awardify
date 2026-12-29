@@ -16,13 +16,13 @@ function hasCategoryWithFewerThanTwoNominees(awardId: string): boolean {
 	return Boolean(category);
 }
 
-function hasNomineeWithoutVideo(awardId: string): boolean {
+function hasNomineeWithoutMedia(awardId: string): boolean {
 	const nominee = database.prepare(`
 		SELECT nominees.id
 		FROM nominees
 		JOIN categories ON categories.id = nominees.category_id
 		WHERE categories.award_id = ?
-		AND NOT EXISTS (SELECT 1 FROM videos WHERE videos.nominee_id = nominees.id)
+		AND NOT EXISTS (SELECT 1 FROM nominee_media WHERE nominee_media.nominee_id = nominees.id)
 	LIMIT 1
 	`).get(awardId);
 
@@ -71,7 +71,7 @@ export function deleteAwardVideoUploads(userId: number, awardId: string): string
 			JOIN awards ON awards.id = categories.award_id
 			JOIN video_uploads ON video_uploads.nominee_id = nominees.id
 			WHERE awards.id = ? AND awards.owner_user_id = ?
-			AND NOT EXISTS (SELECT 1 FROM videos WHERE videos.nominee_id = nominees.id)
+			AND NOT EXISTS (SELECT 1 FROM nominee_media WHERE nominee_media.nominee_id = nominees.id)
 		`).all(awardId, userId) as { id: string }[];
 
 		database.prepare(`
@@ -109,9 +109,9 @@ export function deleteAward(
 			return null;
 
 		const videos = database.prepare(`
-			SELECT videos.id, videos.mime_type
-			FROM videos
-			JOIN nominees ON nominees.id = videos.nominee_id
+			SELECT nominee_media.id, nominee_media.mime_type
+			FROM nominee_media
+			JOIN nominees ON nominees.id = nominee_media.nominee_id
 			JOIN categories ON categories.id = nominees.category_id
 			WHERE categories.award_id = ?
 		`).all(awardId) as Pick<Video, "id" | "mime_type">[];
@@ -170,7 +170,7 @@ export function findAward(userId: number, awardId: string): AwardManagement | nu
 				nominees: nominees.map((nominee) => {
 					const videos = database.prepare(`
 						SELECT id, mime_type, size_bytes, created_at
-						FROM videos
+						FROM nominee_media
 						WHERE nominee_id = ?
 						ORDER BY created_at
 					`).all(nominee.id) as Video[];
@@ -253,9 +253,9 @@ export function deleteCategory(
 			return null;
 
 		const videos = database.prepare(`
-			SELECT videos.id, videos.mime_type
-			FROM videos
-			JOIN nominees ON nominees.id = videos.nominee_id
+			SELECT nominee_media.id, nominee_media.mime_type
+			FROM nominee_media
+			JOIN nominees ON nominees.id = nominee_media.nominee_id
 			WHERE nominees.category_id = ?
 		`).all(categoryId) as Pick<Video, "id" | "mime_type">[];
 
@@ -299,7 +299,7 @@ export function deleteNominee(
 
 		const videos = database.prepare(`
 			SELECT id, mime_type
-			FROM videos
+			FROM nominee_media
 			WHERE nominee_id = ?
 		`).all(nomineeId) as Pick<Video, "id" | "mime_type">[];
 
@@ -329,7 +329,7 @@ export function publishAward(userId: number, awardId: string, publicToken: strin
 		`).get(awardId) as { count: number };
 		if (categoryCount.count === 0 || hasCategoryWithFewerThanTwoNominees(awardId))
 			return "incomplete" as const;
-		if (hasNomineeWithoutVideo(awardId))
+		if (hasNomineeWithoutMedia(awardId))
 			return "missing-video" as const;
 
 		const pendingUpload = database.prepare(`
@@ -377,7 +377,7 @@ export function reopenAward(userId: number, awardId: string, now: number): boole
 
 		if (categoryCount.count === 0 || hasCategoryWithFewerThanTwoNominees(award.id))
 			return "incomplete" as const;
-		if (hasNomineeWithoutVideo(award.id))
+		if (hasNomineeWithoutMedia(award.id))
 			return "missing-video" as const;
 
 		const pendingUpload = database.prepare(`
@@ -429,7 +429,7 @@ export function getPublicAward(publicToken: string): PublicAward | null {
 			`).all(category.id) as Nominee[]).map((nominee) => ({
 				...nominee,
 				videos: database.prepare(`
-					SELECT id, mime_type, size_bytes, created_at FROM videos
+					SELECT id, mime_type, size_bytes, created_at FROM nominee_media
 					WHERE nominee_id = ? ORDER BY created_at
 				`).all(nominee.id) as Video[]
 			}))
@@ -462,7 +462,7 @@ export function getPublicWinners(publicToken: string): (Pick<PublicAward, "name"
 		ORDER BY nominees.created_at
 	`);
 	const videosForNominee = database.prepare(`
-		SELECT id, mime_type, size_bytes, created_at FROM videos
+		SELECT id, mime_type, size_bytes, created_at FROM nominee_media
 		WHERE nominee_id = ? ORDER BY created_at
 	`);
 
@@ -537,11 +537,11 @@ export function saveBallot(
 
 export function findPublicVideo(videoId: string): (Video & { nominee_id: string }) | undefined {
 	return database.prepare(`
-		SELECT videos.id, videos.nominee_id, videos.mime_type, videos.size_bytes, videos.created_at
-		FROM videos
-		JOIN nominees ON nominees.id = videos.nominee_id
+		SELECT nominee_media.id, nominee_media.nominee_id, nominee_media.mime_type, nominee_media.size_bytes, nominee_media.created_at
+		FROM nominee_media
+		JOIN nominees ON nominees.id = nominee_media.nominee_id
 		JOIN categories ON categories.id = nominees.category_id
 		JOIN awards ON awards.id = categories.award_id
-		WHERE videos.id = ? AND awards.status IN ('open', 'closed')
+		WHERE nominee_media.id = ? AND awards.status IN ('open', 'closed')
 	`).get(videoId) as (Video & { nominee_id: string }) | undefined;
 }

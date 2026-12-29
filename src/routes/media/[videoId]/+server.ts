@@ -4,7 +4,7 @@ import { Readable } from "node:stream";
 import type { RequestHandler } from "./$types";
 import { findPublicVideo } from "#/models/awards.server.ts";
 import { findVideoForOwner } from "#/models/uploads.server.ts";
-import { getVideoFilePath } from "#/services/video-uploads.server.ts";
+import { getMediaFilePath } from "#/services/video-uploads.server.ts";
 
 type ByteRange = { start: number; end: number };
 
@@ -35,7 +35,7 @@ async function serveVideo(event: Parameters<RequestHandler>[0]): Promise<Respons
 	if (!video)
 		return new Response("Not found", { status: 404 });
 
-	const filePath = getVideoFilePath(video);
+	const filePath = getMediaFilePath(video);
 	const fileInfo = await stat(filePath).catch(() => null);
 	if (!fileInfo?.isFile())
 		return new Response("Not found", { status: 404 });

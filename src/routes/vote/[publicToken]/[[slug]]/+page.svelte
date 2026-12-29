@@ -144,22 +144,31 @@
 								>
 									<div class="nominee-media">
 										{#if nominee.videos[0]}
-											<video width="264" height="148" class="nominee-video" preload="metadata" muted playsinline aria-hidden="true">
-												<source src={`/media/${nominee.videos[0].id}`} type={nominee.videos[0].mime_type} />
-											</video>
+											{#if nominee.videos[0].mime_type.startsWith("image/")}<img
+													width="264"
+													height="148"
+													class="nominee-video object-cover"
+													src={`/media/${nominee.videos[0].id}`}
+													alt=""
+													aria-hidden="true"
+												/>{:else}
+												<video width="264" height="148" class="nominee-video" preload="metadata" muted playsinline aria-hidden="true">
+													<source src={`/media/${nominee.videos[0].id}`} type={nominee.videos[0].mime_type} />
+												</video>
+											{/if}
 											<div class="video-overlay">
 												<button
 													class="play-button"
 													type="button"
-													aria-label={`Reproducir video de ${nominee.name}`}
+														aria-label={`${nominee.videos[0].mime_type.startsWith("image/") ? "Ver imagen" : "Ver video"} de ${nominee.name}`}
 													onclick={() => openVideo(nomineeIndex)}
 												>
 													<PlayIcon size="1rem" weight="fill" aria-hidden="true" />
-													Ver video
+														{nominee.videos[0].mime_type.startsWith("image/") ? "Ver imagen" : "Ver video"}
 												</button>
 											</div>
 										{:else}
-											<div class="flex size-full items-center justify-center text-sm text-base-content/60">Sin video</div>
+											<div class="flex size-full items-center justify-center text-sm text-base-content/60">Sin medio</div>
 										{/if}
 									</div>
 									<label class="nominee-choice">
@@ -218,30 +227,39 @@
 							<article class="review-card">
 								<div class="nominee-media">
 									{#if nominee?.videos[0]}
-										<video
-											width="264"
-											height="148"
-											class="block aspect-video w-full max-w-full object-contain bg-gray-950"
-											preload="metadata"
-											muted
-											playsinline
-											aria-hidden="true"
-										>
-											<source src={`/media/${nominee.videos[0].id}`} type={nominee.videos[0].mime_type} />
-										</video>
+										{#if nominee.videos[0].mime_type.startsWith("image/")}<img
+												width="264"
+												height="148"
+												class="block aspect-video w-full max-w-full object-contain bg-gray-950"
+												src={`/media/${nominee.videos[0].id}`}
+												alt=""
+												aria-hidden="true"
+											/>{:else}
+											<video
+												width="264"
+												height="148"
+												class="block aspect-video w-full max-w-full object-contain bg-gray-950"
+												preload="metadata"
+												muted
+												playsinline
+												aria-hidden="true"
+											>
+												<source src={`/media/${nominee.videos[0].id}`} type={nominee.videos[0].mime_type} />
+											</video>
+										{/if}
 										<div class="video-overlay">
 											<button
 												class="play-button"
 												type="button"
-												aria-label={`Reproducir video de ${nominee.name}`}
+													aria-label={`${nominee.videos[0].mime_type.startsWith("image/") ? "Ver imagen" : "Ver video"} de ${nominee.name}`}
 												onclick={() => openVideo(nomineeIndex, categoryIndex)}
 											>
 												<PlayIcon size="1rem" weight="fill" aria-hidden="true" />
-												Ver video
+													{nominee.videos[0].mime_type.startsWith("image/") ? "Ver imagen" : "Ver video"}
 											</button>
 										</div>
 									{:else}
-										<div class="flex aspect-video items-center justify-center text-sm text-base-content/60">Sin video</div>
+										<div class="flex aspect-video items-center justify-center text-sm text-base-content/60">Sin medio</div>
 									{/if}
 								</div>
 								<div class="p-3">
@@ -281,21 +299,23 @@
 			</div>
 			<div class="video-dialog-frame">
 				{#key activeVideo.id}
-					<video
-						bind:this={dialogVideo}
-						width="1280"
-						height="720"
-						class="size-full object-contain"
-						controls
-						controlslist="nodownload noplaybackrate"
-						disablepictureinpicture
-						playsinline
-					>
-						{#each activeVideo.videos as video (video.id)}
-							<source src={`/media/${video.id}`} type={video.mime_type} />
-						{/each}
-						Tu navegador no puede reproducir este video.
-					</video>
+					{#if activeVideo.videos[0]?.mime_type.startsWith("image/")}
+						<img class="size-full object-contain" src={`/media/${activeVideo.videos[0].id}`} alt={`Imagen de ${activeVideo.name}`} />
+					{:else}<video
+							bind:this={dialogVideo}
+							width="1280"
+							height="720"
+							class="size-full object-contain"
+							controls
+							controlslist="nodownload noplaybackrate"
+							disablepictureinpicture
+							playsinline
+						>
+							{#each activeVideo.videos as video (video.id)}
+								<source src={`/media/${video.id}`} type={video.mime_type} />
+							{/each}
+							Tu navegador no puede reproducir este video.
+						</video>{/if}
 				{/key}
 			</div>
 			<div class="modal-action video-navigation">
