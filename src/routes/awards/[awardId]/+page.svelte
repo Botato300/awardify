@@ -317,7 +317,11 @@
 								<p>Estas categorías necesitan al menos 2 nominados:</p>
 								<ul class="list-inside list-disc">
 									{#each incompleteCategories as category (category.id)}
-										<li><a class="link" href={`#category-${category.id}`} onclick={() => highlightCategory(category.id)}>{categoryNameOverrides[category.id] ?? category.name}</a></li>
+										<li>
+											<a class="link" href={`#category-${category.id}`} onclick={() => highlightCategory(category.id)}>
+												{categoryNameOverrides[category.id] ?? category.name}
+											</a>
+										</li>
 									{/each}
 								</ul>
 							</div>
