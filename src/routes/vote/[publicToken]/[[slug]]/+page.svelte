@@ -71,6 +71,28 @@
 		await loadActiveMedia();
 	}
 
+	function handleMediaDialogKeydown(event: KeyboardEvent): void {
+		if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+
+		const target = event.target;
+		if (
+			target instanceof HTMLVideoElement ||
+			target instanceof HTMLInputElement ||
+			target instanceof HTMLTextAreaElement ||
+			target instanceof HTMLSelectElement ||
+			(target instanceof HTMLElement && target.isContentEditable)
+		)
+			return;
+
+		if (event.key === "ArrowLeft") {
+			event.preventDefault();
+			void changeMedia(-1);
+		} else if (event.key === "ArrowRight") {
+			event.preventDefault();
+			void changeMedia(1);
+		}
+	}
+
 	function closeMediaDialog(): void {
 		dialogVideo?.pause();
 	}
@@ -160,11 +182,11 @@
 												<button
 													class="play-button"
 													type="button"
-														aria-label={`${nominee.media[0].mime_type.startsWith("image/") ? "Ver imagen" : "Ver video"} de ${nominee.name}`}
+													aria-label={`${nominee.media[0].mime_type.startsWith("image/") ? "Ver imagen" : "Ver video"} de ${nominee.name}`}
 													onclick={() => openMedia(nomineeIndex)}
 												>
 													<PlayIcon size="1rem" weight="fill" aria-hidden="true" />
-														{nominee.media[0].mime_type.startsWith("image/") ? "Ver imagen" : "Ver video"}
+													{nominee.media[0].mime_type.startsWith("image/") ? "Ver imagen" : "Ver video"}
 												</button>
 											</div>
 										{:else}
@@ -251,11 +273,11 @@
 											<button
 												class="play-button"
 												type="button"
-													aria-label={`${nominee.media[0].mime_type.startsWith("image/") ? "Ver imagen" : "Ver video"} de ${nominee.name}`}
+												aria-label={`${nominee.media[0].mime_type.startsWith("image/") ? "Ver imagen" : "Ver video"} de ${nominee.name}`}
 												onclick={() => openMedia(nomineeIndex, categoryIndex)}
 											>
 												<PlayIcon size="1rem" weight="fill" aria-hidden="true" />
-													{nominee.media[0].mime_type.startsWith("image/") ? "Ver imagen" : "Ver video"}
+												{nominee.media[0].mime_type.startsWith("image/") ? "Ver imagen" : "Ver video"}
 											</button>
 										</div>
 									{:else}
@@ -281,7 +303,7 @@
 	<FallingParticles count={40} />
 </section>
 
-<dialog bind:this={mediaDialog} class="modal vote-modal" aria-labelledby="nominee-media-title" onclose={closeMediaDialog}>
+<dialog bind:this={mediaDialog} class="modal vote-modal" aria-labelledby="nominee-media-title" onclose={closeMediaDialog} onkeydown={handleMediaDialogKeydown}>
 	{#if activeNominee}
 		<div class="modal-box vote-modal-box">
 			<div class="mb-4 flex items-start justify-between gap-3">
