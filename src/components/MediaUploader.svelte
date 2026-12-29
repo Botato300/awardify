@@ -61,7 +61,7 @@
 		const isImage = file.type.startsWith("image/");
 		const maxSize = isImage ? MAX_IMAGE_SIZE : MAX_VIDEO_SIZE;
 		if (file.size > maxSize) {
-			message = isImage ? "El tamaño máximo permitido por imagen es 5 MB." : "El tamaño máximo permitido por video es 300 MB.";
+			message = isImage ? "El tamaño máximo permitido por imagen es 8 MB." : "El tamaño máximo permitido por video es 300 MB.";
 			clearPreview();
 			isUploading = false;
 			onUploadingChange?.(nomineeId, false);
@@ -149,22 +149,6 @@
 		{#if initialFile?.type.startsWith("image/")}
 			<img width="300" height="168" class="media-preview rounded-box object-contain" src={previewUrl} alt="Vista previa de la imagen seleccionada" />
 		{:else}<video
-			width="300"
-			height="168"
-			class="media-preview rounded-box bg-black"
-			controls
-			controlslist="nodownload noplaybackrate"
-			disablepictureinpicture
-			preload="metadata"
-			aria-label="Vista previa del video seleccionado"
-		>
-			<source src={previewUrl} />
-		</video>{/if}
-	{:else if media.length > 0}
-		{#each media as video (video.id)}
-			{#if video.mime_type.startsWith("image/")}
-				<img width="300" height="168" class="media-preview rounded-box object-contain" src={`/media/${video.id}`} alt="Imagen del nominado" />
-			{:else}<video
 				width="300"
 				height="168"
 				class="media-preview rounded-box bg-black"
@@ -172,10 +156,26 @@
 				controlslist="nodownload noplaybackrate"
 				disablepictureinpicture
 				preload="metadata"
-				aria-label="Archivo de video del nominado"
+				aria-label="Vista previa del video seleccionado"
 			>
-				<source src={`/media/${video.id}`} type={video.mime_type} />
+				<source src={previewUrl} />
 			</video>{/if}
+	{:else if media.length > 0}
+		{#each media as video (video.id)}
+			{#if video.mime_type.startsWith("image/")}
+				<img width="300" height="168" class="media-preview rounded-box object-contain" src={`/media/${video.id}`} alt="Imagen del nominado" />
+			{:else}<video
+					width="300"
+					height="168"
+					class="media-preview rounded-box bg-black"
+					controls
+					controlslist="nodownload noplaybackrate"
+					disablepictureinpicture
+					preload="metadata"
+					aria-label="Archivo de video del nominado"
+				>
+					<source src={`/media/${video.id}`} type={video.mime_type} />
+				</video>{/if}
 		{/each}
 	{:else if !isBusy}
 		<p class="text-sm text-gray-500 text-center">Todavía no tiene un archivo asignado.</p>
@@ -204,9 +204,8 @@
 		display: block;
 		width: 100%;
 		max-width: 100%;
-		height: 100%;
-		min-height: 0;
-		flex: 1 1 0;
+		aspect-ratio: 16 / 9;
+		height: auto;
 		object-fit: contain;
 		background: #000;
 	}

@@ -43,7 +43,7 @@
 
 	const enhanceNomineeUpdate: SubmitFunction = ({ cancel }) => {
 		if (selectedFile && selectedFile.size > (selectedFile.type.startsWith("image/") ? MAX_IMAGE_SIZE : MAX_VIDEO_SIZE)) {
-			message = selectedFile.type.startsWith("image/") ? "La imagen supera el límite de 5 MB." : "El video supera el límite de 300 MB.";
+			message = selectedFile.type.startsWith("image/") ? "La imagen supera el límite de 8 MB." : "El video supera el límite de 300 MB.";
 			cancel();
 			return;
 		}
@@ -92,16 +92,15 @@
 					maxlength="100"
 				/>
 			</label>
-			<NomineeMediaField
-				bind:selectedFile
-				{media}
-				showCurrentMedia
-				buttonLabel="Cambiar archivo"
-				selectedLabel="Vista previa del nuevo archivo"
-			/>
+			<NomineeMediaField bind:selectedFile {media} showCurrentMedia buttonLabel="Cambiar archivo" selectedLabel="Vista previa del nuevo archivo" />
 			<div class="modal-action flex-wrap">
 				<button class="btn" type="button" onclick={() => dialog.close()}>Cancelar</button>
-				<button class="btn btn-primary" type="submit" disabled={!nomineeName.trim() || Boolean(selectedFile && selectedFile.size > (selectedFile.type.startsWith("image/") ? MAX_IMAGE_SIZE : MAX_VIDEO_SIZE))}>
+				<button
+					class="btn btn-primary"
+					type="submit"
+					disabled={!nomineeName.trim() ||
+						Boolean(selectedFile && selectedFile.size > (selectedFile.type.startsWith("image/") ? MAX_IMAGE_SIZE : MAX_VIDEO_SIZE))}
+				>
 					Guardar cambios
 				</button>
 			</div>

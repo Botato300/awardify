@@ -191,7 +191,7 @@ export async function finishMediaUpload(userId: number, uploadId: string): Promi
 		if (!fileType || !isAllowedMimeType(fileType.mime))
 			throw new UploadError("Formato no admitido. Usa MP4, WebM, PNG, JPG, WebP o AVIF.", 415);
 		if (fileType.mime.startsWith("image/") && fileInfo.size > MAX_IMAGE_SIZE)
-			throw new UploadError("El tamaño máximo permitido por imagen es 5 MB.", 413);
+			throw new UploadError("El tamaño máximo permitido por imagen es 8 MB.", 413);
 
 		const media: NomineeMedia & { nominee_id: string } = {
 			id: randomUUID(),

@@ -10,9 +10,11 @@
 
 	let {
 		category,
+		categoryName = category.name,
 		onCreated,
 	}: {
 		category: { id: string; name: string };
+		categoryName?: string;
 		onCreated: (nominee: Nominee, video: File) => void;
 	} = $props();
 
@@ -41,7 +43,7 @@
 		}
 
 		if (video.size > (video.type.startsWith("image/") ? MAX_IMAGE_SIZE : MAX_VIDEO_SIZE)) {
-			message = video.type.startsWith("image/") ? "La imagen supera el límite de 5 MB." : "El video supera el límite de 300 MB.";
+			message = video.type.startsWith("image/") ? "La imagen supera el límite de 8 MB." : "El video supera el límite de 300 MB.";
 			cancel();
 			return;
 		}
@@ -72,7 +74,7 @@
 <dialog bind:this={dialog} class="modal" aria-labelledby={`add-nominee-title-${category.id}`} onclose={resetForm}>
 	<div class="modal-box">
 		<h2 id={`add-nominee-title-${category.id}`} class="text-lg font-bold">Agregar nominado</h2>
-		<p class="mt-1 truncate text-sm">Se agregará a la categoría <b>{category.name}</b></p>
+		<p class="mt-1 truncate text-sm">Se agregará a la categoría <b>{categoryName}</b></p>
 
 		{#if message}
 			<p class="alert alert-error mt-4" role="alert">{message}</p>
@@ -96,7 +98,11 @@
 			<NomineeMediaField bind:selectedFile />
 			<div class="modal-action flex-wrap">
 				<button class="btn" type="button" onclick={() => dialog.close()}>Cancelar</button>
-				<button class="btn btn-primary" type="submit" disabled={!nomineeName.trim() || !selectedFile || selectedFile.size > (selectedFile.type.startsWith("image/") ? MAX_IMAGE_SIZE : MAX_VIDEO_SIZE)}>
+				<button
+					class="btn btn-primary"
+					type="submit"
+					disabled={!nomineeName.trim() || !selectedFile || selectedFile.size > (selectedFile.type.startsWith("image/") ? MAX_IMAGE_SIZE : MAX_VIDEO_SIZE)}
+				>
 					Crear nominado
 				</button>
 			</div>

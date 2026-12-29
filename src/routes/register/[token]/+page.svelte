@@ -5,6 +5,7 @@
 	import type { PageProps } from "./$types";
 
 	let { form }: PageProps = $props();
+	let email = $state(form?.email ?? "");
 	let password = $state("");
 	let confirmPassword = $state("");
 	let showPassword = $state(false);
@@ -41,7 +42,7 @@
 					autocomplete="email"
 					required
 					maxlength="254"
-					value={form?.email ?? ""}
+					bind:value={email}
 				/>
 			</label>
 

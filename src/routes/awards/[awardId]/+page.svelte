@@ -41,6 +41,7 @@
 	let categoryEditName = $state("");
 	let categoryEditMessage = $state("");
 	let reopenMessage = $state("");
+	let reopenValidationAttempted = $state(false);
 	let categoryNameOverrides = $state<Record<string, string>>({});
 	let pendingNominees = $state<PendingNominee[]>([]);
 	let pendingMediaReplacements = $state<PendingMediaReplacement[]>([]);
@@ -134,8 +135,16 @@
 	}
 
 	const enhanceVotingReopen: SubmitFunction = ({ cancel }) => {
+		if (incompleteCategories.length > 0) {
+			reopenMessage = "";
+			reopenValidationAttempted = true;
+			cancel();
+			reopenVotingDialog.close();
+			return;
+		}
+
 		if (uploadingNomineeIds.length > 0) {
-									reopenMessage = "Hay una subida de archivo en curso. Espera a que termine antes de reabrir.";
+			reopenMessage = "Hay una subida de archivo en curso. Espera a que termine antes de reabrir.";
 			cancel();
 			return;
 		}
@@ -231,7 +240,7 @@
 									<p>Agrega al menos una categoría para publicar el award.</p>
 								{:else}
 									{#if incompleteCategories.length > 0}
-										<p>Cada categoría necesita al menos 2 nominados:</p>
+										<p>Estas categorías necesitan al menos 2 nominados:</p>
 										<ul class="list-inside list-disc">
 											{#each incompleteCategories as category (category.id)}
 												<li>
@@ -242,7 +251,7 @@
 											{/each}
 										</ul>
 									{/if}
-										{#if uploadingNomineeIds.length > 0}<p>Espera a que terminen las subidas de archivos.</p>{/if}
+									{#if uploadingNomineeIds.length > 0}<p>Espera a que terminen las subidas de archivos.</p>{/if}
 								{/if}
 							</div>
 						</div>
@@ -294,6 +303,19 @@
 
 					{#if form?.closeMessage}<p class="text-sm text-error" role="alert">{form.closeMessage}</p>{/if}
 					{#if form?.reopenMessage}<p class="text-sm text-error" role="alert">{form.reopenMessage}</p>{/if}
+					{#if reopenValidationAttempted && incompleteCategories.length > 0}
+						<div class="alert alert-error mt-3" role="alert">
+							<div>
+								<p class="font-semibold">No se puede publicar todavía</p>
+								<p>Estas categorías necesitan al menos 2 nominados:</p>
+								<ul class="list-inside list-disc">
+									{#each incompleteCategories as category (category.id)}
+										<li><a class="link" href={`#category-${category.id}`} onclick={() => highlightCategory(category.id)}>{categoryNameOverrides[category.id] ?? category.name}</a></li>
+									{/each}
+								</ul>
+							</div>
+						</div>
+					{/if}
 				</div>
 				<div class="flex shrink-0 flex-wrap gap-2">
 					{#if data.award.status === "open"}
@@ -304,6 +326,7 @@
 							type="button"
 							onclick={() => {
 								reopenMessage = "";
+								reopenValidationAttempted = false;
 								reopenVotingDialog.showModal();
 							}}
 						>
@@ -378,7 +401,11 @@
 							{/if}
 							<div class="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
 								{#if canEditContents}
-									<AddNomineeDialog {category} onCreated={(nominee, file) => addPendingNominee(category.id, nominee, file)} />
+									<AddNomineeDialog
+										{category}
+										categoryName={categoryNameOverrides[category.id] ?? category.name}
+										onCreated={(nominee, file) => addPendingNominee(category.id, nominee, file)}
+									/>
 									<Dropdown label={`Opciones de la categoría ${categoryNameOverrides[category.id] ?? category.name}`}>
 										{#snippet trigger()}
 											<DotsThreeVerticalIcon size="1.3rem" weight="bold" />
