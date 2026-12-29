@@ -1,35 +1,34 @@
 import { randomUUID } from "node:crypto";
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmdirSync } from "node:fs";
+import { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, open, readdir, rename, rm, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { fileTypeFromFile } from "file-type";
-import type { Video } from "#/models/award.ts";
-import { VIDEO_UPLOAD_TTL } from "#/models/uploads.server.ts";
-import { MAX_IMAGE_SIZE, MAX_VIDEO_SIZE } from "./video-upload-limits";
+import type { NomineeMedia } from "#/models/award.ts";
+import { MEDIA_UPLOAD_TTL } from "#/models/uploads.server.ts";
+import { MAX_IMAGE_SIZE, MAX_VIDEO_SIZE } from "./upload-limits";
 import {
-	completeVideoUploadChunk,
-	deleteExpiredVideoUpload,
-	deleteVideoUpload,
-	findExpiredVideoUploads,
-	findVideoUpload,
-	insertVideoUpload,
-	listVideoUploadChunks,
-	removeVideoUploadChunk,
-	reserveVideoUploadChunk,
-	saveUploadedVideo
+	completeMediaUploadChunk,
+	deleteExpiredMediaUpload,
+	deleteMediaUpload,
+	findExpiredMediaUploads,
+	findMediaUpload,
+	insertMediaUpload,
+	listMediaUploadChunks,
+	removeMediaUploadChunk,
+	reserveMediaUploadChunk,
+	saveUploadedMedia
 } from "#/models/uploads.server.ts";
 
-export const VIDEO_CHUNK_SIZE = 8 * 1024 * 1024;
+export const MEDIA_CHUNK_SIZE = 8 * 1024 * 1024;
 const uploadsDirectory = resolve(process.cwd(), "data", "uploads");
 const stagingDirectory = join(uploadsDirectory, ".staging");
-const mediaDirectory = join(uploadsDirectory, "media");
-const legacyVideosDirectory = join(uploadsDirectory, "videos");
-const allowedMimeTypes: Video["mime_type"][] = ["video/mp4", "video/webm", "image/png", "image/jpeg", "image/webp", "image/avif"];
+const filesDirectory = join(uploadsDirectory, "files");
+const allowedMimeTypes: NomineeMedia["mime_type"][] = ["video/mp4", "video/webm", "image/png", "image/jpeg", "image/webp", "image/avif"];
 
-function isAllowedMimeType(mimeType: string): mimeType is Video["mime_type"] {
-	return allowedMimeTypes.includes(mimeType as Video["mime_type"]);
+function isAllowedMimeType(mimeType: string): mimeType is NomineeMedia["mime_type"] {
+	return allowedMimeTypes.includes(mimeType as NomineeMedia["mime_type"]);
 }
 
 export class UploadError extends Error {
@@ -38,42 +37,22 @@ export class UploadError extends Error {
 	}
 }
 
-export function migrateLegacyVideoFiles(): void {
-	if (!existsSync(legacyVideosDirectory))
-		return;
-
-	mkdirSync(mediaDirectory, { recursive: true });
-	for (const entry of readdirSync(legacyVideosDirectory, { withFileTypes: true })) {
-		if (!entry.isFile())
-			throw new Error(`Unexpected entry in legacy video uploads directory: ${entry.name}`);
-
-		const oldPath = join(legacyVideosDirectory, entry.name);
-		const newPath = join(mediaDirectory, entry.name);
-		if (existsSync(newPath))
-			throw new Error(`Cannot migrate upload because the destination already exists: ${entry.name}`);
-
-		renameSync(oldPath, newPath);
-	}
-
-	rmdirSync(legacyVideosDirectory);
-}
-
 function stagingPath(uploadId: string): string {
 	return join(stagingDirectory, uploadId);
 }
 
-function partialVideoPath(uploadId: string): string {
-	return join(stagingPath(uploadId), "video.partial");
+function partialFilePath(uploadId: string): string {
+	return join(stagingPath(uploadId), "media.partial");
 }
 
 function expectedChunkSize(uploadSize: number, chunkCount: number, chunkIndex: number): number {
 	if (chunkIndex < chunkCount - 1)
-		return VIDEO_CHUNK_SIZE;
+		return MEDIA_CHUNK_SIZE;
 
-	return uploadSize - VIDEO_CHUNK_SIZE * (chunkCount - 1);
+	return uploadSize - MEDIA_CHUNK_SIZE * (chunkCount - 1);
 }
 
-export async function createVideoUpload(
+export async function createMediaUpload(
 	userId: number,
 	nomineeId: string,
 	fileSize: number
@@ -85,16 +64,16 @@ export async function createVideoUpload(
 		throw new UploadError("El tamaño máximo permitido por video es 300 MB.", 413);
 
 	const id = randomUUID();
-	const chunkCount = Math.ceil(fileSize / VIDEO_CHUNK_SIZE);
+	const chunkCount = Math.ceil(fileSize / MEDIA_CHUNK_SIZE);
 	const now = Date.now();
 	const directory = stagingPath(id);
 	await mkdir(directory, { recursive: true });
 
 	try {
-		const partialFile = await open(partialVideoPath(id), "wx");
+		const partialFile = await open(partialFilePath(id), "wx");
 		await partialFile.close();
 
-		const inserted = insertVideoUpload(id, userId, nomineeId, fileSize, chunkCount, now);
+		const inserted = insertMediaUpload(id, userId, nomineeId, fileSize, chunkCount, now);
 		if (!inserted)
 			throw new UploadError("No se encontró el nominado o no tienes permiso para modificarlo.", 404);
 	} catch (error) {
@@ -102,22 +81,22 @@ export async function createVideoUpload(
 		throw error;
 	}
 
-	return { id, chunkSize: VIDEO_CHUNK_SIZE, chunkCount };
+	return { id, chunkSize: MEDIA_CHUNK_SIZE, chunkCount };
 }
 
-export async function saveVideoUploadChunk(
+export async function saveMediaUploadChunk(
 	userId: number,
 	uploadId: string,
 	chunkIndex: number,
 	body: ReadableStream<Uint8Array> | null,
 	contentLength: string | null
 ): Promise<void> {
-	const upload = findVideoUpload(userId, uploadId);
+	const upload = findMediaUpload(userId, uploadId);
 	if (!upload)
 		throw new UploadError("No se encontró la carga.", 404);
 
 	const now = Date.now();
-	if (upload.updated_at <= now - VIDEO_UPLOAD_TTL)
+	if (upload.updated_at <= now - MEDIA_UPLOAD_TTL)
 		throw new UploadError("La carga venció. Inicia una nueva.", 410);
 
 	if (!Number.isInteger(chunkIndex) || chunkIndex < 0 || chunkIndex >= upload.chunk_count)
@@ -127,12 +106,12 @@ export async function saveVideoUploadChunk(
 	if (contentLength !== null && Number(contentLength) !== expectedSize)
 		throw new UploadError("El tamaño del fragmento no coincide con lo esperado.", 400);
 
-	const reserved = reserveVideoUploadChunk(userId, uploadId, chunkIndex, now, now - VIDEO_UPLOAD_TTL);
+	const reserved = reserveMediaUploadChunk(userId, uploadId, chunkIndex, now, now - MEDIA_UPLOAD_TTL);
 	if (!reserved)
 		throw new UploadError("Este fragmento ya se está cargando o ya fue recibido.", 409);
 
 	if (!body) {
-		removeVideoUploadChunk(uploadId, chunkIndex);
+		removeMediaUploadChunk(uploadId, chunkIndex);
 		throw new UploadError("El fragmento no contiene datos.", 400);
 	}
 
@@ -157,9 +136,9 @@ export async function saveVideoUploadChunk(
 		if (receivedBytes !== expectedSize)
 			throw new UploadError("El fragmento llegó incompleto.", 400);
 
-		const partialFile = await open(partialVideoPath(uploadId), "r+");
+		const partialFile = await open(partialFilePath(uploadId), "r+");
 		try {
-			let position = chunkIndex * VIDEO_CHUNK_SIZE;
+			let position = chunkIndex * MEDIA_CHUNK_SIZE;
 			for await (const chunk of createReadStream(temporaryPath)) {
 				let chunkOffset = 0;
 				while (chunkOffset < chunk.length) {
@@ -175,24 +154,24 @@ export async function saveVideoUploadChunk(
 			await partialFile.close();
 		}
 
-		if (!completeVideoUploadChunk(uploadId, chunkIndex, receivedBytes))
+		if (!completeMediaUploadChunk(uploadId, chunkIndex, receivedBytes))
 			throw new UploadError("La sesión de carga dejó de estar disponible.", 410);
 	} catch (error) {
 		await rm(temporaryPath, { force: true });
-		removeVideoUploadChunk(uploadId, chunkIndex);
+		removeMediaUploadChunk(uploadId, chunkIndex);
 		throw error;
 	}
 }
 
-export async function finishVideoUpload(userId: number, uploadId: string): Promise<Video> {
-	const upload = findVideoUpload(userId, uploadId);
+export async function finishMediaUpload(userId: number, uploadId: string): Promise<NomineeMedia> {
+	const upload = findMediaUpload(userId, uploadId);
 	if (!upload)
 		throw new UploadError("No se encontró la carga.", 404);
 
-	if (upload.updated_at <= Date.now() - VIDEO_UPLOAD_TTL)
+	if (upload.updated_at <= Date.now() - MEDIA_UPLOAD_TTL)
 		throw new UploadError("La carga venció. Inicia una nueva.", 410);
 
-	const chunks = listVideoUploadChunks(uploadId);
+	const chunks = listMediaUploadChunks(uploadId);
 	if (chunks.length !== upload.chunk_count || chunks.some((chunk, index) =>
 		chunk.chunk_index !== index || chunk.size_bytes !== expectedChunkSize(upload.expected_size, upload.chunk_count, index)
 	))
@@ -203,7 +182,7 @@ export async function finishVideoUpload(userId: number, uploadId: string): Promi
 	let saved = false;
 
 	try {
-		const partialFile = partialVideoPath(uploadId);
+		const partialFile = partialFilePath(uploadId);
 		const fileInfo = await stat(partialFile);
 		if (fileInfo.size !== upload.expected_size)
 			throw new UploadError("El tamaño final no coincide con el archivo original.", 400);
@@ -214,7 +193,7 @@ export async function finishVideoUpload(userId: number, uploadId: string): Promi
 		if (fileType.mime.startsWith("image/") && fileInfo.size > MAX_IMAGE_SIZE)
 			throw new UploadError("El tamaño máximo permitido por imagen es 5 MB.", 413);
 
-		const video: Video & { nominee_id: string } = {
+		const media: NomineeMedia & { nominee_id: string } = {
 			id: randomUUID(),
 			nominee_id: upload.nominee_id,
 			mime_type: fileType.mime,
@@ -223,26 +202,26 @@ export async function finishVideoUpload(userId: number, uploadId: string): Promi
 		};
 		const extension = `.${fileType.ext}`;
 
-		await mkdir(mediaDirectory, { recursive: true });
-		finalPath = join(mediaDirectory, `${video.id}${extension}`);
+		await mkdir(filesDirectory, { recursive: true });
+		finalPath = join(filesDirectory, `${media.id}${extension}`);
 		await rename(partialFile, finalPath);
-		const previousVideos = saveUploadedVideo(userId, uploadId, video);
+		const previousMedia = saveUploadedMedia(userId, uploadId, media);
 		saved = true;
-		await removeVideoFiles(previousVideos, []);
+		await removeMediaFiles(previousMedia, []);
 		await rm(staging, { recursive: true, force: true }).catch((error) => {
 			console.error("Could not remove completed upload chunks:", error);
 		});
 
-		return video;
+		return media;
 	} catch (error) {
 		if (finalPath && !saved) {
-			await rename(finalPath, partialVideoPath(uploadId)).catch((restoreError) => {
-				console.error("Could not restore uploaded video after a failed save:", restoreError);
+			await rename(finalPath, partialFilePath(uploadId)).catch((restoreError) => {
+				console.error("Could not restore uploaded media after a failed save:", restoreError);
 			});
 		}
 
 		if (error instanceof UploadError && (error.status === 415 || error.status === 413)) {
-			deleteVideoUpload(userId, uploadId);
+			deleteMediaUpload(userId, uploadId);
 			await rm(staging, { recursive: true, force: true });
 		}
 
@@ -250,47 +229,47 @@ export async function finishVideoUpload(userId: number, uploadId: string): Promi
 	}
 }
 
-export async function cancelVideoUpload(userId: number, uploadId: string): Promise<void> {
-	if (!deleteVideoUpload(userId, uploadId))
+export async function cancelMediaUpload(userId: number, uploadId: string): Promise<void> {
+	if (!deleteMediaUpload(userId, uploadId))
 		throw new UploadError("No se encontró la carga.", 404);
 
 	await rm(stagingPath(uploadId), { recursive: true, force: true });
 }
 
-export function getMediaFilePath(video: Pick<Video, "id" | "mime_type">): string {
-	const extensions: Record<Video["mime_type"], string> = {
+export function getMediaFilePath(media: Pick<NomineeMedia, "id" | "mime_type">): string {
+	const extensions: Record<NomineeMedia["mime_type"], string> = {
 		"video/mp4": ".mp4", "video/webm": ".webm", "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/avif": ".avif"
 	};
-	const extension = extensions[video.mime_type];
-	return join(mediaDirectory, `${video.id}${extension}`);
+	const extension = extensions[media.mime_type];
+	return join(filesDirectory, `${media.id}${extension}`);
 }
 
-export async function removeVideoFiles(
-	videos: Pick<Video, "id" | "mime_type">[],
+export async function removeMediaFiles(
+	media: Pick<NomineeMedia, "id" | "mime_type">[],
 	uploadIds: string[]
 ): Promise<void> {
 	const results = await Promise.allSettled([
-		...videos.map((video) => rm(getMediaFilePath(video), { force: true })),
+		...media.map((file) => rm(getMediaFilePath(file), { force: true })),
 		...uploadIds.map((uploadId) => rm(stagingPath(uploadId), { recursive: true, force: true }))
 	]);
 
 	for (const result of results) {
 		if (result.status === "rejected")
-			console.error("Could not remove video files:", result.reason);
+			console.error("Could not remove media files:", result.reason);
 	}
 }
 
 let cleanupInProgress = false;
 
-export async function cleanupExpiredVideoUploads(): Promise<void> {
+export async function cleanupExpiredMediaUploads(): Promise<void> {
 	if (cleanupInProgress)
 		return;
 
 	cleanupInProgress = true;
 	try {
-		const expiresAfter = Date.now() - VIDEO_UPLOAD_TTL;
-		for (const upload of findExpiredVideoUploads(expiresAfter)) {
-			if (deleteExpiredVideoUpload(upload.id, expiresAfter))
+		const expiresAfter = Date.now() - MEDIA_UPLOAD_TTL;
+		for (const upload of findExpiredMediaUploads(expiresAfter)) {
+			if (deleteExpiredMediaUpload(upload.id, expiresAfter))
 				await rm(stagingPath(upload.id), { recursive: true, force: true });
 		}
 
@@ -309,17 +288,17 @@ export async function cleanupExpiredVideoUploads(): Promise<void> {
 }
 
 type CleanupGlobal = typeof globalThis & {
-	awardifyVideoUploadCleanup?: ReturnType<typeof setInterval>;
+	awardifyMediaUploadCleanup?: ReturnType<typeof setInterval>;
 };
 
-export function startVideoUploadCleanup(): void {
+export function startMediaUploadCleanup(): void {
 	const cleanupGlobal = globalThis as CleanupGlobal;
-	if (cleanupGlobal.awardifyVideoUploadCleanup)
+	if (cleanupGlobal.awardifyMediaUploadCleanup)
 		return;
 
-	void cleanupExpiredVideoUploads().catch((error) => console.error("Upload cleanup failed:", error));
-	cleanupGlobal.awardifyVideoUploadCleanup = setInterval(() => {
-		void cleanupExpiredVideoUploads().catch((error) => console.error("Upload cleanup failed:", error));
+	void cleanupExpiredMediaUploads().catch((error) => console.error("Upload cleanup failed:", error));
+	cleanupGlobal.awardifyMediaUploadCleanup = setInterval(() => {
+		void cleanupExpiredMediaUploads().catch((error) => console.error("Upload cleanup failed:", error));
 	}, 10 * 60 * 1000);
-	cleanupGlobal.awardifyVideoUploadCleanup.unref();
+	cleanupGlobal.awardifyMediaUploadCleanup.unref();
 }

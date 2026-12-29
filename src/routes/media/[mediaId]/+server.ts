@@ -2,9 +2,9 @@ import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { Readable } from "node:stream";
 import type { RequestHandler } from "./$types";
-import { findPublicVideo } from "#/models/awards.server.ts";
-import { findVideoForOwner } from "#/models/uploads.server.ts";
-import { getMediaFilePath } from "#/services/video-uploads.server.ts";
+import { findPublicMedia } from "#/models/awards.server.ts";
+import { findMediaForOwner } from "#/models/uploads.server.ts";
+import { getMediaFilePath } from "#/services/media-uploads.server.ts";
 
 type ByteRange = { start: number; end: number };
 
@@ -29,13 +29,13 @@ function parseByteRange(value: string, size: number): ByteRange | null {
 	return { start, end };
 }
 
-async function serveVideo(event: Parameters<RequestHandler>[0]): Promise<Response> {
-	const video = (event.locals.user ? findVideoForOwner(event.locals.user, event.params.videoId) : undefined)
-		?? findPublicVideo(event.params.videoId);
-	if (!video)
+async function serveMedia(event: Parameters<RequestHandler>[0]): Promise<Response> {
+	const media = (event.locals.user ? findMediaForOwner(event.locals.user, event.params.mediaId) : undefined)
+		?? findPublicMedia(event.params.mediaId);
+	if (!media)
 		return new Response("Not found", { status: 404 });
 
-	const filePath = getMediaFilePath(video);
+	const filePath = getMediaFilePath(media);
 	const fileInfo = await stat(filePath).catch(() => null);
 	if (!fileInfo?.isFile())
 		return new Response("Not found", { status: 404 });
@@ -43,7 +43,7 @@ async function serveVideo(event: Parameters<RequestHandler>[0]): Promise<Respons
 	const headers = new Headers({
 		"Accept-Ranges": "bytes",
 		"Cache-Control": "private, max-age=60",
-		"Content-Type": video.mime_type,
+		"Content-Type": media.mime_type,
 		"Content-Length": String(fileInfo.size),
 		"X-Content-Type-Options": "nosniff"
 	});
@@ -75,5 +75,5 @@ async function serveVideo(event: Parameters<RequestHandler>[0]): Promise<Respons
 	return new Response(stream, { status: 206, headers });
 }
 
-export const GET: RequestHandler = serveVideo;
-export const HEAD: RequestHandler = serveVideo;
+export const GET: RequestHandler = serveMedia;
+export const HEAD: RequestHandler = serveMedia;

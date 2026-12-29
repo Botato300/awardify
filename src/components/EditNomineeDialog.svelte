@@ -2,23 +2,23 @@
 	import { enhance, type SubmitFunction } from "$app/forms";
 
 	import PencilSimpleIcon from "phosphor-svelte/lib/PencilSimpleIcon";
-	import NomineeVideoField from "./NomineeVideoField.svelte";
+	import NomineeMediaField from "./NomineeMediaField.svelte";
 
-	import type { Nominee, Video } from "#/models/award.ts";
+	import type { Nominee, NomineeMedia } from "#/models/award.ts";
 
-	import { MAX_IMAGE_SIZE, MAX_VIDEO_SIZE } from "#/services/video-upload-limits.ts";
+	import { MAX_IMAGE_SIZE, MAX_VIDEO_SIZE } from "#/services/upload-limits.ts";
 
 	let {
 		category,
 		nominee,
-		videos,
+		media,
 		disabled,
 		disabledTitle,
 		onEdited,
 	}: {
 		category: { id: string; name: string };
 		nominee: Nominee;
-		videos: Video[];
+		media: NomineeMedia[];
 		disabled: boolean;
 		disabledTitle?: string;
 		onEdited: (nominee: { id: string; name: string }, video: File | null) => void;
@@ -26,24 +26,24 @@
 
 	let dialog: HTMLDialogElement;
 	let nomineeName = $state("");
-	let selectedVideo = $state<File | null>(null);
+	let selectedFile = $state<File | null>(null);
 	let message = $state("");
 
 	function openDialog(): void {
 		nomineeName = nominee.name;
-		selectedVideo = null;
+		selectedFile = null;
 		message = "";
 		dialog.showModal();
 	}
 
 	function resetForm(): void {
-		selectedVideo = null;
+		selectedFile = null;
 		message = "";
 	}
 
 	const enhanceNomineeUpdate: SubmitFunction = ({ cancel }) => {
-		if (selectedVideo && selectedVideo.size > (selectedVideo.type.startsWith("image/") ? MAX_IMAGE_SIZE : MAX_VIDEO_SIZE)) {
-			message = selectedVideo.type.startsWith("image/") ? "La imagen supera el límite de 5 MB." : "El video supera el límite de 300 MB.";
+		if (selectedFile && selectedFile.size > (selectedFile.type.startsWith("image/") ? MAX_IMAGE_SIZE : MAX_VIDEO_SIZE)) {
+			message = selectedFile.type.startsWith("image/") ? "La imagen supera el límite de 5 MB." : "El video supera el límite de 300 MB.";
 			cancel();
 			return;
 		}
@@ -53,7 +53,7 @@
 		return async ({ result, update }) => {
 			if (result.type === "success") {
 				const data = result.data as { nominee: { id: string; name: string } };
-				onEdited(data.nominee, selectedVideo);
+				onEdited(data.nominee, selectedFile);
 				dialog.close();
 			} else if (result.type === "failure") {
 				const data = result.data as { nomineeEditMessage?: string };
@@ -92,16 +92,16 @@
 					maxlength="100"
 				/>
 			</label>
-			<NomineeVideoField
-				bind:selectedVideo
-				{videos}
-				showCurrentVideos
-				buttonLabel="Cambiar medio"
-				selectedLabel="Vista previa del nuevo medio"
+			<NomineeMediaField
+				bind:selectedFile
+				{media}
+				showCurrentMedia
+				buttonLabel="Cambiar archivo"
+				selectedLabel="Vista previa del nuevo archivo"
 			/>
 			<div class="modal-action flex-wrap">
 				<button class="btn" type="button" onclick={() => dialog.close()}>Cancelar</button>
-				<button class="btn btn-primary" type="submit" disabled={!nomineeName.trim() || Boolean(selectedVideo && selectedVideo.size > (selectedVideo.type.startsWith("image/") ? MAX_IMAGE_SIZE : MAX_VIDEO_SIZE))}>
+				<button class="btn btn-primary" type="submit" disabled={!nomineeName.trim() || Boolean(selectedFile && selectedFile.size > (selectedFile.type.startsWith("image/") ? MAX_IMAGE_SIZE : MAX_VIDEO_SIZE))}>
 					Guardar cambios
 				</button>
 			</div>

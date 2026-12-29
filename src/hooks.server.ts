@@ -2,10 +2,9 @@ import { redirect } from "@sveltejs/kit";
 import type { Handle, HandleServerError } from "@sveltejs/kit/hooks";
 import { getUserForSession } from "./services/auth.server";
 import { SESSION_COOKIE } from "./services/session-cookie.server";
-import { migrateLegacyVideoFiles, startVideoUploadCleanup } from "./services/video-uploads.server";
+import { startMediaUploadCleanup } from "./services/media-uploads.server";
 
-migrateLegacyVideoFiles();
-startVideoUploadCleanup();
+startMediaUploadCleanup();
 
 export const handle: Handle = async ({ event, resolve }) => {
 	const sessionToken = event.cookies.get(SESSION_COOKIE);

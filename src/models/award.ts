@@ -18,7 +18,7 @@ export type Nominee = {
 	created_at: number;
 };
 
-export type Video = {
+export type NomineeMedia = {
 	id: string;
 	mime_type: "video/mp4" | "video/webm" | "image/png" | "image/jpeg" | "image/webp" | "image/avif";
 	size_bytes: number;
@@ -27,12 +27,12 @@ export type Video = {
 
 export type AwardManagement = Award & {
 	categories: (Category & {
-		nominees: (Nominee & { videos: Video[] })[];
+		nominees: (Nominee & { media: NomineeMedia[] })[];
 	})[];
 };
 
 export type PublicAward = Pick<Award, "name" | "status"> & {
 	categories: (Category & {
-		nominees: (Nominee & { videos: Video[] })[];
+		nominees: (Nominee & { media: NomineeMedia[] })[];
 	})[];
 };

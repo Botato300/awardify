@@ -1,9 +1,9 @@
 <script lang="ts">
-	import type { Category, Nominee, Video } from "#/models/award.ts";
+	import type { Category, Nominee, NomineeMedia } from "#/models/award.ts";
 	import TrophyIcon from "phosphor-svelte/lib/TrophyIcon";
 
 	type Winner = Pick<Nominee, "id" | "name"> & {
-		videos: Pick<Video, "id" | "mime_type">[];
+		media: Pick<NomineeMedia, "id" | "mime_type">[];
 	};
 	type WinnerSummaryCategory = Pick<Category, "id" | "name"> & {
 		winners: Winner[];
@@ -25,14 +25,14 @@
 	<div class="winner-list">
 		{#each categories as category (category.id)}
 			{@const activeWinner = category.winners.find((winner) => winner.id === selectedWinnerByCategory[category.id]) ?? category.winners[0] ?? null}
-			{@const activeVideo = activeWinner?.videos[0] ?? null}
+			{@const activeNominee = activeWinner?.media[0] ?? null}
 			<article class="winner-card">
 				<div class="winner-card-media">
-					{#if activeWinner && activeVideo}
-						{#key activeVideo.id}
-							{#if activeVideo.mime_type.startsWith("image/")}<img class="winner-list-video object-contain" src={`/media/${activeVideo.id}`} alt={`Imagen de ${activeWinner.name}`} />{:else}
+					{#if activeWinner && activeNominee}
+						{#key activeNominee.id}
+							{#if activeNominee.mime_type.startsWith("image/")}<img class="winner-list-media object-contain" src={`/media/${activeNominee.id}`} alt={`Imagen de ${activeWinner.name}`} />{:else}
 							<video
-								class="winner-list-video"
+								class="winner-list-media"
 								controls
 								controlsList="nodownload noplaybackrate"
 								disablepictureinpicture
@@ -40,13 +40,13 @@
 								preload="metadata"
 								aria-label={`Video de ${activeWinner.name}`}
 							>
-								<source src={`/media/${activeVideo.id}`} type={activeVideo.mime_type} />
+								<source src={`/media/${activeNominee.id}`} type={activeNominee.mime_type} />
 								Tu navegador no puede reproducir este video.
 							</video>
 							{/if}
 						{/key}
 					{:else if activeWinner}
-						<p class="video-unavailable">No hay video disponible para {activeWinner.name}.</p>
+						<p class="media-unavailable">No hay archivo disponible para {activeWinner.name}.</p>
 					{:else}
 						<div class="winner-media-empty" aria-hidden="true"></div>
 					{/if}
@@ -199,7 +199,7 @@
 	.tie-winner-option:focus-visible {
 		outline: 2px dashed #ffffff;
 	}
-	.winner-list-video {
+	.winner-list-media {
 		display: block;
 		min-width: 0;
 		min-height: 0;
@@ -214,7 +214,7 @@
 		width: 100%;
 		height: 100%;
 	}
-	.video-unavailable {
+	.media-unavailable {
 		margin: 0;
 		padding: 1rem;
 		color: rgb(247 245 240 / 60%);

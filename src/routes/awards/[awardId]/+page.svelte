@@ -9,17 +9,17 @@
 	import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 
 	import type { PageProps } from "./$types";
-	import type { Nominee, Video } from "#/models/award.ts";
+	import type { Nominee, NomineeMedia } from "#/models/award.ts";
 
 	import Dropdown from "#/components/Dropdown.svelte";
 	import EditNomineeDialog from "#/components/EditNomineeDialog.svelte";
 	import AddNomineeDialog from "#/components/AddNomineeDialog.svelte";
-	import VideoUploader from "#/components/VideoUploader.svelte";
+	import MediaUploader from "#/components/MediaUploader.svelte";
 	import ToastNotification from "#/components/ToastNotification.svelte";
 
-	type ManagedNominee = Nominee & { videos: Video[] };
+	type ManagedNominee = Nominee & { media: NomineeMedia[] };
 	type PendingNominee = { categoryId: string; nominee: Nominee; file: File };
-	type PendingVideoReplacement = { nomineeId: string; file: File };
+	type PendingMediaReplacement = { nomineeId: string; file: File };
 	type DisplayNominee = ManagedNominee & { initialFile: File | null };
 	type CategoryWithNominees = { id: string; nominees: ManagedNominee[] };
 
@@ -43,7 +43,7 @@
 	let reopenMessage = $state("");
 	let categoryNameOverrides = $state<Record<string, string>>({});
 	let pendingNominees = $state<PendingNominee[]>([]);
-	let pendingVideoReplacements = $state<PendingVideoReplacement[]>([]);
+	let pendingMediaReplacements = $state<PendingMediaReplacement[]>([]);
 	let nomineeNameOverrides = $state<Record<string, string>>({});
 	let uploadingNomineeIds = $state<string[]>([]);
 	let isDraft = $derived(data.award.status === "draft");
@@ -115,13 +115,13 @@
 			name: nomineeNameOverrides[nominee.id] ?? nominee.name,
 			initialFile:
 				pendingNominees.find((pending) => pending.nominee.id === nominee.id)?.file ??
-				pendingVideoReplacements.find((pending) => pending.nomineeId === nominee.id)?.file ??
+				pendingMediaReplacements.find((pending) => pending.nomineeId === nominee.id)?.file ??
 				null,
 		}));
 
 		for (const pending of pendingNominees) {
 			if (pending.categoryId === category.id && !nominees.some((nominee) => nominee.id === pending.nominee.id))
-				nominees.push({ ...pending.nominee, videos: [], initialFile: pending.file });
+				nominees.push({ ...pending.nominee, media: [], initialFile: pending.file });
 		}
 
 		return nominees;
@@ -135,7 +135,7 @@
 
 	const enhanceVotingReopen: SubmitFunction = ({ cancel }) => {
 		if (uploadingNomineeIds.length > 0) {
-														reopenMessage = "Hay una subida de medio en curso. Espera a que termine antes de reabrir.";
+									reopenMessage = "Hay una subida de archivo en curso. Espera a que termine antes de reabrir.";
 			cancel();
 			return;
 		}
@@ -151,7 +151,7 @@
 
 	function finishInitialUpload(nomineeId: string): void {
 		pendingNominees = pendingNominees.filter((pending) => pending.nominee.id !== nomineeId);
-		pendingVideoReplacements = pendingVideoReplacements.filter((pending) => pending.nomineeId !== nomineeId);
+		pendingMediaReplacements = pendingMediaReplacements.filter((pending) => pending.nomineeId !== nomineeId);
 		setNomineeUploading(nomineeId, false);
 	}
 
@@ -159,7 +159,7 @@
 		nomineeNameOverrides = { ...nomineeNameOverrides, [nominee.id]: nominee.name };
 		if (!video) return;
 
-		pendingVideoReplacements = [...pendingVideoReplacements.filter((pending) => pending.nomineeId !== nominee.id), { nomineeId: nominee.id, file: video }];
+		pendingMediaReplacements = [...pendingMediaReplacements.filter((pending) => pending.nomineeId !== nominee.id), { nomineeId: nominee.id, file: video }];
 		setNomineeUploading(nominee.id, true);
 	}
 
@@ -242,7 +242,7 @@
 											{/each}
 										</ul>
 									{/if}
-										{#if uploadingNomineeIds.length > 0}<p>Espera a que terminen las subidas de medios.</p>{/if}
+										{#if uploadingNomineeIds.length > 0}<p>Espera a que terminen las subidas de archivos.</p>{/if}
 								{/if}
 							</div>
 						</div>
@@ -422,8 +422,8 @@
 						{:else}
 							<div class="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
 								{#each visibleNominees as nominee (nominee.id)}
-									<article class="card min-w-0 w-full border border-base-300 bg-base-100 shadow-sm">
-										<div class="card-body min-w-0 gap-3 p-4">
+									<article class="card nominee-admin-card min-w-0 w-full border border-base-300 bg-base-100 shadow-sm">
+										<div class="card-body nominee-admin-card-body min-w-0 gap-2 p-3">
 											<div class="flex items-start justify-between gap-3">
 												<h3 class="card-title min-w-0 flex-1 text-base">
 													<span class="block min-w-0 truncate" title={nominee.name}>{nominee.name}</span>
@@ -431,7 +431,7 @@
 												<EditNomineeDialog
 													{category}
 													{nominee}
-													videos={nominee.videos}
+													media={nominee.media}
 													disabled={!canEditContents || uploadingNomineeIds.includes(nominee.id)}
 													disabledTitle={!canEditContents ? "No se permite editar cuando la votación está abierta." : undefined}
 													onEdited={updateNominee}
@@ -447,9 +447,9 @@
 													<TrashIcon size="1rem" />
 												</button>
 											</div>
-											<VideoUploader
+											<MediaUploader
 												nomineeId={nominee.id}
-												videos={nominee.videos}
+												media={nominee.media}
 												initialFile={canEditContents ? nominee.initialFile : null}
 												onUploadingChange={setNomineeUploading}
 												onInitialUploadFinished={finishInitialUpload}
@@ -518,7 +518,7 @@
 		<h2 id="delete-category-title" class="text-lg font-bold">Eliminar categoría</h2>
 
 		<p class="pt-4">Categoría a eliminar: <span class="truncate font-semibold">{categoryToDelete?.name}</span></p>
-		<p>También se eliminarán todos sus nominados y medios.</p>
+		<p>También se eliminarán todos sus nominados y archivos.</p>
 
 		{#if form?.categoryDeleteMessage}
 			<p class="alert alert-error" role="alert">{form.categoryDeleteMessage}</p>
@@ -544,7 +544,7 @@
 		<h2 id="delete-nominee-title" class="text-lg font-bold">Eliminar nominado</h2>
 
 		<p class="pt-4">Nominado a eliminar: <span class="truncate font-semibold">{nomineeToDelete?.name}</span></p>
-		<p>También se eliminará el medio asociado.</p>
+		<p>También se eliminará el archivo asociado.</p>
 
 		<div class="modal-action flex-wrap">
 			<form method="dialog">
@@ -575,6 +575,25 @@
 			outline: 3px solid var(--color-primary);
 			outline-offset: 3px;
 		}
+	}
+
+	.nominee-admin-card {
+		box-sizing: border-box;
+		width: 100%;
+		max-width: 300px;
+		height: 238px;
+		max-height: 238px;
+		justify-self: center;
+		overflow: hidden;
+	}
+
+	.nominee-admin-card-body {
+		box-sizing: border-box;
+		width: 100%;
+		height: 100%;
+		min-height: 0;
+		flex: 1 1 auto;
+		overflow: hidden;
 	}
 
 	@keyframes category-highlight {

@@ -2,21 +2,21 @@
 	import { onMount } from "svelte";
 	import { refreshAll } from "$app/navigation";
 
-	import type { Video } from "#/models/award.ts";
+	import type { NomineeMedia } from "#/models/award.ts";
 
-	import { MAX_IMAGE_SIZE, MAX_VIDEO_SIZE } from "#/services/video-upload-limits.ts";
+	import { MAX_IMAGE_SIZE, MAX_VIDEO_SIZE } from "#/services/upload-limits.ts";
 
 	class UploadRequestError extends Error {}
 
 	let {
 		nomineeId,
-		videos,
+		media,
 		initialFile = null,
 		onUploadingChange,
 		onInitialUploadFinished,
 	}: {
 		nomineeId: string;
-		videos: Video[];
+		media: NomineeMedia[];
 		initialFile?: File | null;
 		onUploadingChange?: (nomineeId: string, isUploading: boolean) => void;
 		onInitialUploadFinished?: (nomineeId: string) => void;
@@ -123,7 +123,7 @@
 			pageRefreshed = true;
 		} catch (error) {
 			message = completed
-				? "El medio se subió, pero no se pudo actualizar la página. Recárgala para ver los cambios."
+				? "El archivo se subió, pero no se pudo actualizar la página. Recárgala para ver los cambios."
 				: error instanceof UploadRequestError
 					? error.message
 					: "No se pudo subir el video. Comprueba tu conexión e inténtalo de nuevo.";
@@ -144,12 +144,14 @@
 	}
 </script>
 
-<div class="mt-5 flex min-w-0 w-full flex-col gap-3">
-	{#if previewUrl}
+<div class="media-uploader flex min-w-0 w-full flex-col">
+	{#if previewUrl && initialFile}
 		{#if initialFile?.type.startsWith("image/")}
-			<img class="max-h-96 w-full rounded-box object-contain" src={previewUrl} alt="Vista previa de la imagen seleccionada" />
+			<img width="300" height="168" class="media-preview rounded-box object-contain" src={previewUrl} alt="Vista previa de la imagen seleccionada" />
 		{:else}<video
-			class="aspect-video w-full max-w-full rounded-box bg-black"
+			width="300"
+			height="168"
+			class="media-preview rounded-box bg-black"
 			controls
 			controlslist="nodownload noplaybackrate"
 			disablepictureinpicture
@@ -158,23 +160,25 @@
 		>
 			<source src={previewUrl} />
 		</video>{/if}
-	{:else if videos.length > 0}
-		{#each videos as video (video.id)}
+	{:else if media.length > 0}
+		{#each media as video (video.id)}
 			{#if video.mime_type.startsWith("image/")}
-				<img class="max-h-96 w-full rounded-box object-contain" src={`/media/${video.id}`} alt="Imagen del nominado" />
+				<img width="300" height="168" class="media-preview rounded-box object-contain" src={`/media/${video.id}`} alt="Imagen del nominado" />
 			{:else}<video
-				class="aspect-video w-full max-w-full rounded-box bg-black"
+				width="300"
+				height="168"
+				class="media-preview rounded-box bg-black"
 				controls
 				controlslist="nodownload noplaybackrate"
 				disablepictureinpicture
 				preload="metadata"
-				aria-label="Video del nominado"
+				aria-label="Archivo de video del nominado"
 			>
 				<source src={`/media/${video.id}`} type={video.mime_type} />
 			</video>{/if}
 		{/each}
 	{:else if !isBusy}
-		<p class="text-sm text-gray-500 text-center">Todavía no tiene un medio.</p>
+		<p class="text-sm text-gray-500 text-center">Todavía no tiene un archivo asignado.</p>
 	{/if}
 
 	{#if isBusy}
@@ -188,3 +192,22 @@
 		<p class="text-sm" aria-live="polite">{message}</p>
 	{/if}
 </div>
+
+<style>
+	.media-uploader {
+		flex: 1;
+		min-height: 0;
+		gap: 0.25rem;
+		overflow: hidden;
+	}
+	.media-preview {
+		display: block;
+		width: 100%;
+		max-width: 100%;
+		height: 100%;
+		min-height: 0;
+		flex: 1 1 0;
+		object-fit: contain;
+		background: #000;
+	}
+</style>

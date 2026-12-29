@@ -1,16 +1,16 @@
 <script lang="ts">
-	import type { Nominee, Video } from "#/models/award.ts";
+	import type { Nominee, NomineeMedia } from "#/models/award.ts";
 	import TrophyIcon from "phosphor-svelte/lib/TrophyIcon";
 
 	type Winner = Pick<Nominee, "id" | "name"> & {
-		videos: Pick<Video, "id" | "mime_type">[];
+		media: Pick<NomineeMedia, "id" | "mime_type">[];
 	};
 	type Props = { categoryName: string; winners: Winner[] };
 
 	let { categoryName, winners }: Props = $props();
 	let isTie = $derived(winners.length > 1);
 	let winner = $derived(winners[0]);
-	let video = $derived(winner?.videos[0]);
+	let video = $derived(winner?.media[0]);
 </script>
 
 <div class="result-content" class:is-tie={isTie}>
@@ -25,12 +25,12 @@
 	{#if isTie}
 		<div class="tie-winners">
 			{#each winners as tiedWinner (tiedWinner.id)}
-				{@const tiedVideo = tiedWinner.videos[0]}
+				{@const tiedVideo = tiedWinner.media[0]}
 				<article class="tie-winner-card">
 					{#if tiedVideo}
-						{#if tiedVideo.mime_type.startsWith("image/")}<img class="winner-video object-contain" src={`/media/${tiedVideo.id}`} alt={`Imagen de ${tiedWinner.name}`} />{:else}
+						{#if tiedVideo.mime_type.startsWith("image/")}<img class="winner-media object-contain" src={`/media/${tiedVideo.id}`} alt={`Imagen de ${tiedWinner.name}`} />{:else}
 						<video
-							class="winner-video"
+							class="winner-media"
 							controls
 							controlsList="nodownload noplaybackrate"
 							disablepictureinpicture
@@ -43,7 +43,7 @@
 						</video>
 						{/if}
 					{:else}
-						<p class="video-unavailable">No hay video disponible para {tiedWinner.name}.</p>
+						<p class="media-unavailable">No hay archivo disponible para {tiedWinner.name}.</p>
 					{/if}
 					<h3 class="tie-winner-name">{tiedWinner.name}</h3>
 				</article>
@@ -52,9 +52,9 @@
 	{:else if winner}
 		<h3 class="winner-name">{winner.name}</h3>
 		{#if video}
-			{#if video.mime_type.startsWith("image/")}<img class="winner-video object-contain" src={`/media/${video.id}`} alt={`Imagen de ${winner.name}`} />{:else}
+			{#if video.mime_type.startsWith("image/")}<img class="winner-media object-contain" src={`/media/${video.id}`} alt={`Imagen de ${winner.name}`} />{:else}
 			<video
-				class="winner-video"
+				class="winner-media"
 				controls
 				controlsList="nodownload noplaybackrate"
 				disablepictureinpicture
@@ -67,7 +67,7 @@
 			</video>
 			{/if}
 		{:else}
-			<p class="video-unavailable">No hay video disponible para {winner.name}.</p>
+			<p class="media-unavailable">No hay archivo disponible para {winner.name}.</p>
 		{/if}
 	{/if}
 </div>
@@ -122,7 +122,7 @@
 		overflow-wrap: anywhere;
 		text-transform: uppercase;
 	}
-	.winner-video {
+	.winner-media {
 		display: block;
 		width: 100%;
 		max-height: 48dvh;
@@ -150,7 +150,7 @@
 		overflow-wrap: anywhere;
 		text-align: center;
 	}
-	.video-unavailable {
+	.media-unavailable {
 		margin: 0;
 		padding: 1rem;
 		color: rgb(247 245 240 / 60%);

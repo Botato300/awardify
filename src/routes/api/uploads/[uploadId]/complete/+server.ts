@@ -1,17 +1,17 @@
 import type { RequestHandler } from "./$types";
-import { finishVideoUpload, UploadError } from "#/services/video-uploads.server.ts";
+import { finishMediaUpload, UploadError } from "#/services/media-uploads.server.ts";
 
 export const POST: RequestHandler = async ({ locals, params }) => {
 	const user = locals.user!;
 
 	try {
-		const video = await finishVideoUpload(user.id, params.uploadId);
+		const video = await finishMediaUpload(user.id, params.uploadId);
 		return Response.json({ id: video.id }, { status: 201 });
 	} catch (error) {
 		if (error instanceof UploadError)
 			return Response.json({ message: error.message }, { status: error.status });
 
-		console.error("Video processing failed:", error);
-		return Response.json({ message: "No se pudo procesar el video. Intenta de nuevo." }, { status: 500 });
+		console.error("Media processing failed:", error);
+		return Response.json({ message: "No se pudo procesar el archivo. Intenta de nuevo." }, { status: 500 });
 	}
 };

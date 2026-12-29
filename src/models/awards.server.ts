@@ -1,5 +1,5 @@
-import type { Award, AwardManagement, Category, Nominee, PublicAward, Video } from "./award";
-import { VIDEO_UPLOAD_TTL } from "./uploads.server.ts";
+import type { Award, AwardManagement, Category, Nominee, PublicAward, NomineeMedia } from "./award";
+import { MEDIA_UPLOAD_TTL } from "./uploads.server.ts";
 import database from "#/db/database.server.ts";
 
 function hasCategoryWithFewerThanTwoNominees(awardId: string): boolean {
@@ -54,12 +54,12 @@ export function updateAward(userId: number, awardId: string, name: string): bool
 	return result.changes === 1;
 }
 
-export function deleteAwardVideoUploads(userId: number, awardId: string): string[] {
+export function deleteAwardMediaUploads(userId: number, awardId: string): string[] {
 	const remove = database.transaction(() => {
 		const uploads = database.prepare(`
-			SELECT video_uploads.id
-			FROM video_uploads
-			JOIN nominees ON nominees.id = video_uploads.nominee_id
+			SELECT media_uploads.id
+			FROM media_uploads
+			JOIN nominees ON nominees.id = media_uploads.nominee_id
 			JOIN categories ON categories.id = nominees.category_id
 			JOIN awards ON awards.id = categories.award_id
 			WHERE awards.id = ? AND awards.owner_user_id = ?
@@ -69,17 +69,17 @@ export function deleteAwardVideoUploads(userId: number, awardId: string): string
 			FROM nominees
 			JOIN categories ON categories.id = nominees.category_id
 			JOIN awards ON awards.id = categories.award_id
-			JOIN video_uploads ON video_uploads.nominee_id = nominees.id
+			JOIN media_uploads ON media_uploads.nominee_id = nominees.id
 			WHERE awards.id = ? AND awards.owner_user_id = ?
 			AND NOT EXISTS (SELECT 1 FROM nominee_media WHERE nominee_media.nominee_id = nominees.id)
 		`).all(awardId, userId) as { id: string }[];
 
 		database.prepare(`
-			DELETE FROM video_uploads
+			DELETE FROM media_uploads
 			WHERE id IN (
-				SELECT video_uploads.id
-				FROM video_uploads
-				JOIN nominees ON nominees.id = video_uploads.nominee_id
+				SELECT media_uploads.id
+				FROM media_uploads
+				JOIN nominees ON nominees.id = media_uploads.nominee_id
 				JOIN categories ON categories.id = nominees.category_id
 				JOIN awards ON awards.id = categories.award_id
 				WHERE awards.id = ? AND awards.owner_user_id = ?
@@ -97,7 +97,7 @@ export function deleteAwardVideoUploads(userId: number, awardId: string): string
 export function deleteAward(
 	userId: number,
 	awardId: string
-): { videos: Pick<Video, "id" | "mime_type">[]; uploadIds: string[] } | null {
+): { media: Pick<NomineeMedia, "id" | "mime_type">[]; uploadIds: string[] } | null {
 	const remove = database.transaction(() => {
 		const award = database.prepare(`
 			SELECT id
@@ -108,18 +108,18 @@ export function deleteAward(
 		if (!award)
 			return null;
 
-		const videos = database.prepare(`
+		const media = database.prepare(`
 			SELECT nominee_media.id, nominee_media.mime_type
 			FROM nominee_media
 			JOIN nominees ON nominees.id = nominee_media.nominee_id
 			JOIN categories ON categories.id = nominees.category_id
 			WHERE categories.award_id = ?
-		`).all(awardId) as Pick<Video, "id" | "mime_type">[];
+		`).all(awardId) as Pick<NomineeMedia, "id" | "mime_type">[];
 
 		const uploads = database.prepare(`
-			SELECT video_uploads.id
-			FROM video_uploads
-			JOIN nominees ON nominees.id = video_uploads.nominee_id
+			SELECT media_uploads.id
+			FROM media_uploads
+			JOIN nominees ON nominees.id = media_uploads.nominee_id
 			JOIN categories ON categories.id = nominees.category_id
 			WHERE categories.award_id = ?
 		`).all(awardId) as { id: string }[];
@@ -132,7 +132,7 @@ export function deleteAward(
 		if (result.changes !== 1)
 			return null;
 
-		return { videos, uploadIds: uploads.map((upload) => upload.id) };
+		return { media, uploadIds: uploads.map((upload) => upload.id) };
 	});
 
 	return remove.immediate();
@@ -168,14 +168,14 @@ export function findAward(userId: number, awardId: string): AwardManagement | nu
 			return {
 				...category,
 				nominees: nominees.map((nominee) => {
-					const videos = database.prepare(`
+					const media = database.prepare(`
 						SELECT id, mime_type, size_bytes, created_at
 						FROM nominee_media
 						WHERE nominee_id = ?
 						ORDER BY created_at
-					`).all(nominee.id) as Video[];
+					`).all(nominee.id) as NomineeMedia[];
 
-					return { ...nominee, videos };
+					return { ...nominee, media };
 				})
 			};
 		})
@@ -240,7 +240,7 @@ export function deleteCategory(
 	userId: number,
 	awardId: string,
 	categoryId: string
-): { videos: Pick<Video, "id" | "mime_type">[]; uploadIds: string[] } | null {
+): { media: Pick<NomineeMedia, "id" | "mime_type">[]; uploadIds: string[] } | null {
 	const remove = database.transaction(() => {
 		const category = database.prepare(`
 			SELECT categories.id
@@ -252,17 +252,17 @@ export function deleteCategory(
 		if (!category)
 			return null;
 
-		const videos = database.prepare(`
+		const media = database.prepare(`
 			SELECT nominee_media.id, nominee_media.mime_type
 			FROM nominee_media
 			JOIN nominees ON nominees.id = nominee_media.nominee_id
 			WHERE nominees.category_id = ?
-		`).all(categoryId) as Pick<Video, "id" | "mime_type">[];
+		`).all(categoryId) as Pick<NomineeMedia, "id" | "mime_type">[];
 
 		const uploads = database.prepare(`
-			SELECT video_uploads.id
-			FROM video_uploads
-			JOIN nominees ON nominees.id = video_uploads.nominee_id
+			SELECT media_uploads.id
+			FROM media_uploads
+			JOIN nominees ON nominees.id = media_uploads.nominee_id
 			WHERE nominees.category_id = ?
 		`).all(categoryId) as { id: string }[];
 
@@ -274,7 +274,7 @@ export function deleteCategory(
 		if (result.changes !== 1)
 			return null;
 
-		return { videos, uploadIds: uploads.map((upload) => upload.id) };
+		return { media, uploadIds: uploads.map((upload) => upload.id) };
 	});
 
 	return remove.immediate();
@@ -284,7 +284,7 @@ export function deleteNominee(
 	userId: number,
 	awardId: string,
 	nomineeId: string
-): { videos: Pick<Video, "id" | "mime_type">[]; uploadIds: string[] } | null {
+): { media: Pick<NomineeMedia, "id" | "mime_type">[]; uploadIds: string[] } | null {
 	const remove = database.transaction(() => {
 		const nominee = database.prepare(`
 			SELECT nominees.id
@@ -297,26 +297,26 @@ export function deleteNominee(
 		if (!nominee)
 			return null;
 
-		const videos = database.prepare(`
+		const media = database.prepare(`
 			SELECT id, mime_type
 			FROM nominee_media
 			WHERE nominee_id = ?
-		`).all(nomineeId) as Pick<Video, "id" | "mime_type">[];
+		`).all(nomineeId) as Pick<NomineeMedia, "id" | "mime_type">[];
 
 		const uploads = database.prepare(`
 			SELECT id
-			FROM video_uploads
+			FROM media_uploads
 			WHERE nominee_id = ?
 		`).all(nomineeId) as { id: string }[];
 
 		database.prepare("DELETE FROM nominees WHERE id = ?").run(nomineeId);
-		return { videos, uploadIds: uploads.map((upload) => upload.id) };
+		return { media, uploadIds: uploads.map((upload) => upload.id) };
 	});
 
 	return remove.immediate();
 }
 
-export function publishAward(userId: number, awardId: string, publicToken: string, now: number): "not-found" | "incomplete" | "missing-video" | "pending-upload" | "published" {
+export function publishAward(userId: number, awardId: string, publicToken: string, now: number): "not-found" | "incomplete" | "missing-media" | "pending-upload" | "published" {
 	const publish = database.transaction(() => {
 		const award = database.prepare(`
 			SELECT id, status FROM awards WHERE id = ? AND owner_user_id = ?
@@ -330,16 +330,16 @@ export function publishAward(userId: number, awardId: string, publicToken: strin
 		if (categoryCount.count === 0 || hasCategoryWithFewerThanTwoNominees(awardId))
 			return "incomplete" as const;
 		if (hasNomineeWithoutMedia(awardId))
-			return "missing-video" as const;
+			return "missing-media" as const;
 
 		const pendingUpload = database.prepare(`
-			SELECT video_uploads.id
-			FROM video_uploads
-			JOIN nominees ON nominees.id = video_uploads.nominee_id
+			SELECT media_uploads.id
+			FROM media_uploads
+			JOIN nominees ON nominees.id = media_uploads.nominee_id
 			JOIN categories ON categories.id = nominees.category_id
-			WHERE categories.award_id = ? AND video_uploads.updated_at > ?
+			WHERE categories.award_id = ? AND media_uploads.updated_at > ?
 			LIMIT 1
-		`).get(awardId, now - VIDEO_UPLOAD_TTL);
+		`).get(awardId, now - MEDIA_UPLOAD_TTL);
 		if (pendingUpload)
 			return "pending-upload" as const;
 
@@ -361,7 +361,7 @@ export function closeAward(userId: number, awardId: string): boolean {
 	return result.changes === 1;
 }
 
-export function reopenAward(userId: number, awardId: string, now: number): boolean | "incomplete" | "missing-video" | "pending-upload" {
+export function reopenAward(userId: number, awardId: string, now: number): boolean | "incomplete" | "missing-media" | "pending-upload" {
 	const reopen = database.transaction(() => {
 		const award = database.prepare(`
 			SELECT id FROM awards
@@ -378,16 +378,16 @@ export function reopenAward(userId: number, awardId: string, now: number): boole
 		if (categoryCount.count === 0 || hasCategoryWithFewerThanTwoNominees(award.id))
 			return "incomplete" as const;
 		if (hasNomineeWithoutMedia(award.id))
-			return "missing-video" as const;
+			return "missing-media" as const;
 
 		const pendingUpload = database.prepare(`
-			SELECT video_uploads.id
-			FROM video_uploads
-			JOIN nominees ON nominees.id = video_uploads.nominee_id
+			SELECT media_uploads.id
+			FROM media_uploads
+			JOIN nominees ON nominees.id = media_uploads.nominee_id
 			JOIN categories ON categories.id = nominees.category_id
-			WHERE categories.award_id = ? AND video_uploads.updated_at > ?
+			WHERE categories.award_id = ? AND media_uploads.updated_at > ?
 			LIMIT 1
-		`).get(award.id, now - VIDEO_UPLOAD_TTL);
+		`).get(award.id, now - MEDIA_UPLOAD_TTL);
 		if (pendingUpload)
 			return "pending-upload" as const;
 
@@ -428,17 +428,17 @@ export function getPublicAward(publicToken: string): PublicAward | null {
 				WHERE category_id = ? ORDER BY created_at
 			`).all(category.id) as Nominee[]).map((nominee) => ({
 				...nominee,
-				videos: database.prepare(`
+				media: database.prepare(`
 					SELECT id, mime_type, size_bytes, created_at FROM nominee_media
 					WHERE nominee_id = ? ORDER BY created_at
-				`).all(nominee.id) as Video[]
+				`).all(nominee.id) as NomineeMedia[]
 			}))
 		}))
 	};
 }
 
 export function getPublicWinners(publicToken: string): (Pick<PublicAward, "name" | "status"> & {
-	categories: (Category & { nominees: (Nominee & { votes: number; videos: Video[] })[] })[]
+	categories: (Category & { nominees: (Nominee & { votes: number; media: NomineeMedia[] })[] })[]
 }) | null {
 	const award = database.prepare(`
 		SELECT id, name, status FROM awards
@@ -461,7 +461,7 @@ export function getPublicWinners(publicToken: string): (Pick<PublicAward, "name"
 		GROUP BY nominees.id
 		ORDER BY nominees.created_at
 	`);
-	const videosForNominee = database.prepare(`
+	const mediaForNominee = database.prepare(`
 		SELECT id, mime_type, size_bytes, created_at FROM nominee_media
 		WHERE nominee_id = ? ORDER BY created_at
 	`);
@@ -473,7 +473,7 @@ export function getPublicWinners(publicToken: string): (Pick<PublicAward, "name"
 			...category,
 			nominees: (nomineesForCategory.all(award.id, category.id) as (Nominee & { votes: number })[]).map((nominee) => ({
 				...nominee,
-				videos: videosForNominee.all(nominee.id) as Video[]
+				media: mediaForNominee.all(nominee.id) as NomineeMedia[]
 			}))
 		}))
 	};
@@ -535,7 +535,7 @@ export function saveBallot(
 	return save.immediate();
 }
 
-export function findPublicVideo(videoId: string): (Video & { nominee_id: string }) | undefined {
+export function findPublicMedia(mediaId: string): (NomineeMedia & { nominee_id: string }) | undefined {
 	return database.prepare(`
 		SELECT nominee_media.id, nominee_media.nominee_id, nominee_media.mime_type, nominee_media.size_bytes, nominee_media.created_at
 		FROM nominee_media
@@ -543,5 +543,5 @@ export function findPublicVideo(videoId: string): (Video & { nominee_id: string 
 		JOIN categories ON categories.id = nominees.category_id
 		JOIN awards ON awards.id = categories.award_id
 		WHERE nominee_media.id = ? AND awards.status IN ('open', 'closed')
-	`).get(videoId) as (Video & { nominee_id: string }) | undefined;
+	`).get(mediaId) as (NomineeMedia & { nominee_id: string }) | undefined;
 }

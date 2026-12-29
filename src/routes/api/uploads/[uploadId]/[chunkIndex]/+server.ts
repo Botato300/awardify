@@ -1,5 +1,5 @@
 import type { RequestHandler } from "./$types";
-import { saveVideoUploadChunk, UploadError } from "#/services/video-uploads.server.ts";
+import { saveMediaUploadChunk, UploadError } from "#/services/media-uploads.server.ts";
 
 export const PUT: RequestHandler = async ({ locals, params, request }) => {
 	const user = locals.user!;
@@ -8,7 +8,7 @@ export const PUT: RequestHandler = async ({ locals, params, request }) => {
 		return Response.json({ message: "El número de fragmento no es válido." }, { status: 400 });
 
 	try {
-		await saveVideoUploadChunk(
+		await saveMediaUploadChunk(
 			user.id,
 			params.uploadId,
 			Number(params.chunkIndex),
@@ -21,7 +21,7 @@ export const PUT: RequestHandler = async ({ locals, params, request }) => {
 		if (error instanceof UploadError)
 			return Response.json({ message: error.message }, { status: error.status });
 
-		console.error("Video upload chunk failed:", error);
+		console.error("Media upload chunk failed:", error);
 
 		return Response.json({ message: "No se pudo guardar este fragmento. Intenta de nuevo." }, { status: 500 });
 	}

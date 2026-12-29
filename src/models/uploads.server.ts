@@ -1,10 +1,10 @@
 import type { User } from "./user";
-import type { Video } from "./award";
+import type { NomineeMedia } from "./award";
 import database from "#/db/database.server.ts";
 
-export const VIDEO_UPLOAD_TTL = 10 * 60 * 1000;
+export const MEDIA_UPLOAD_TTL = 10 * 60 * 1000;
 
-export type VideoUpload = {
+export type MediaUpload = {
 	id: string;
 	user_id: number;
 	nominee_id: string;
@@ -14,12 +14,12 @@ export type VideoUpload = {
 	updated_at: number;
 };
 
-export type VideoUploadChunk = {
+export type MediaUploadChunk = {
 	chunk_index: number;
 	size_bytes: number;
 };
 
-export function insertVideoUpload(
+export function insertMediaUpload(
 	id: string,
 	userId: number,
 	nomineeId: string,
@@ -28,7 +28,7 @@ export function insertVideoUpload(
 	now: number
 ): boolean {
 	const result = database.prepare(`
-		INSERT INTO video_uploads (id, user_id, nominee_id, expected_size, chunk_count, created_at, updated_at)
+		INSERT INTO media_uploads (id, user_id, nominee_id, expected_size, chunk_count, created_at, updated_at)
 		SELECT ?, ?, nominees.id, ?, ?, ?, ?
 		FROM nominees
 		JOIN categories ON categories.id = nominees.category_id
@@ -39,15 +39,15 @@ export function insertVideoUpload(
 	return result.changes === 1;
 }
 
-export function findVideoUpload(userId: number, uploadId: string): VideoUpload | undefined {
+export function findMediaUpload(userId: number, uploadId: string): MediaUpload | undefined {
 	return database.prepare(`
 		SELECT id, user_id, nominee_id, expected_size, chunk_count, created_at, updated_at
-		FROM video_uploads
+		FROM media_uploads
 		WHERE id = ? AND user_id = ?
-	`).get(uploadId, userId) as VideoUpload | undefined;
+	`).get(uploadId, userId) as MediaUpload | undefined;
 }
 
-export function reserveVideoUploadChunk(
+export function reserveMediaUploadChunk(
 	userId: number,
 	uploadId: string,
 	chunkIndex: number,
@@ -56,7 +56,7 @@ export function reserveVideoUploadChunk(
 ): boolean {
 	const reserve = database.transaction(() => {
 		const upload = database.prepare(`
-			UPDATE video_uploads SET updated_at = ?
+			UPDATE media_uploads SET updated_at = ?
 			WHERE id = ? AND user_id = ? AND updated_at > ?
 		`).run(updatedAt, uploadId, userId, expiresAfter);
 
@@ -64,7 +64,7 @@ export function reserveVideoUploadChunk(
 			return false;
 
 		database.prepare(`
-			INSERT INTO video_upload_chunks (upload_id, chunk_index, size_bytes) VALUES (?, ?, -1)
+			INSERT INTO media_upload_chunks (upload_id, chunk_index, size_bytes) VALUES (?, ?, -1)
 		`).run(uploadId, chunkIndex);
 
 		return true;
@@ -73,104 +73,104 @@ export function reserveVideoUploadChunk(
 	try {
 		return reserve.immediate();
 	} catch (error) {
-		if (error instanceof Error && error.message.includes("UNIQUE constraint failed: video_upload_chunks.upload_id"))
+		if (error instanceof Error && error.message.includes("UNIQUE constraint failed: media_upload_chunks.upload_id"))
 			return false;
 
 		throw error;
 	}
 }
 
-export function completeVideoUploadChunk(uploadId: string, chunkIndex: number, sizeBytes: number): boolean {
+export function completeMediaUploadChunk(uploadId: string, chunkIndex: number, sizeBytes: number): boolean {
 	const result = database.prepare(`
-		UPDATE video_upload_chunks SET size_bytes = ?
+		UPDATE media_upload_chunks SET size_bytes = ?
 		WHERE upload_id = ? AND chunk_index = ? AND size_bytes = -1
 	`).run(sizeBytes, uploadId, chunkIndex);
 
 	return result.changes === 1;
 }
 
-export function removeVideoUploadChunk(uploadId: string, chunkIndex: number): void {
+export function removeMediaUploadChunk(uploadId: string, chunkIndex: number): void {
 	database.prepare(`
-		DELETE FROM video_upload_chunks WHERE upload_id = ? AND chunk_index = ?
+		DELETE FROM media_upload_chunks WHERE upload_id = ? AND chunk_index = ?
 	`).run(uploadId, chunkIndex);
 }
 
-export function listVideoUploadChunks(uploadId: string): VideoUploadChunk[] {
+export function listMediaUploadChunks(uploadId: string): MediaUploadChunk[] {
 	return database.prepare(`
 		SELECT chunk_index, size_bytes
-		FROM video_upload_chunks
+		FROM media_upload_chunks
 		WHERE upload_id = ?
 		ORDER BY chunk_index
-	`).all(uploadId) as VideoUploadChunk[];
+	`).all(uploadId) as MediaUploadChunk[];
 }
 
-export function saveUploadedVideo(
+export function saveUploadedMedia(
 	userId: number,
 	uploadId: string,
-	video: Video & { nominee_id: string }
-): Pick<Video, "id" | "mime_type">[] {
+	media: NomineeMedia & { nominee_id: string }
+): Pick<NomineeMedia, "id" | "mime_type">[] {
 	const save = database.transaction(() => {
 		const upload = database.prepare(`
-			SELECT video_uploads.id
-			FROM video_uploads
-			JOIN nominees ON nominees.id = video_uploads.nominee_id
+			SELECT media_uploads.id
+			FROM media_uploads
+			JOIN nominees ON nominees.id = media_uploads.nominee_id
 			JOIN categories ON categories.id = nominees.category_id
 			JOIN awards ON awards.id = categories.award_id
-			WHERE video_uploads.id = ? AND video_uploads.user_id = ? AND awards.status IN ('draft', 'closed')
+			WHERE media_uploads.id = ? AND media_uploads.user_id = ? AND awards.status IN ('draft', 'closed')
 		`).get(uploadId, userId);
 		if (!upload)
 			throw new Error("Upload session no longer exists");
 
-		const previousVideos = database.prepare(`
+		const previousMedia = database.prepare(`
 			SELECT id, mime_type
 			FROM nominee_media
 			WHERE nominee_id = ?
-		`).all(video.nominee_id) as Pick<Video, "id" | "mime_type">[];
+		`).all(media.nominee_id) as Pick<NomineeMedia, "id" | "mime_type">[];
 
-		database.prepare("DELETE FROM nominee_media WHERE nominee_id = ?").run(video.nominee_id);
+		database.prepare("DELETE FROM nominee_media WHERE nominee_id = ?").run(media.nominee_id);
 		database.prepare(`
 			INSERT INTO nominee_media (id, nominee_id, mime_type, size_bytes, created_at)
 			VALUES (?, ?, ?, ?, ?)
-		`).run(video.id, video.nominee_id, video.mime_type, video.size_bytes, video.created_at);
+		`).run(media.id, media.nominee_id, media.mime_type, media.size_bytes, media.created_at);
 
 		const result = database.prepare(`
-			DELETE FROM video_uploads WHERE id = ? AND user_id = ?
+			DELETE FROM media_uploads WHERE id = ? AND user_id = ?
 		`).run(uploadId, userId);
 
 		if (result.changes !== 1)
 			throw new Error("Upload session no longer exists");
 
-		return previousVideos;
+		return previousMedia;
 	});
 
 	return save.immediate();
 }
 
-export function deleteVideoUpload(userId: number, uploadId: string): boolean {
+export function deleteMediaUpload(userId: number, uploadId: string): boolean {
 	const result = database.prepare(`
-		DELETE FROM video_uploads WHERE id = ? AND user_id = ?
+		DELETE FROM media_uploads WHERE id = ? AND user_id = ?
 	`).run(uploadId, userId);
 
 	return result.changes === 1;
 }
 
-export function findExpiredVideoUploads(expiresAfter: number): VideoUpload[] {
+export function findExpiredMediaUploads(expiresAfter: number): MediaUpload[] {
 	return database.prepare(`
 		SELECT id, user_id, nominee_id, expected_size, chunk_count, created_at, updated_at
-		FROM video_uploads
+		FROM media_uploads
 		WHERE updated_at <= ?
-	`).all(expiresAfter) as VideoUpload[];
+	`).all(expiresAfter) as MediaUpload[];
 }
 
-export function deleteExpiredVideoUpload(uploadId: string, expiresAfter: number): boolean {
+export function deleteExpiredMediaUpload(uploadId: string, expiresAfter: number): boolean {
 	const result = database.prepare(`
-		DELETE FROM video_uploads WHERE id = ? AND updated_at <= ?
+		DELETE FROM media_uploads WHERE id = ? AND updated_at <= ?
 	`).run(uploadId, expiresAfter);
 
 	return result.changes === 1;
 }
 
-export function findVideoForOwner(user: User, videoId: string): (Video & { nominee_id: string }) | undefined {
+export function findMediaForOwner(user: User, mediaId: string): (NomineeMedia & { nominee_id: string }) | undefined {
 	return database.prepare(`
 		SELECT nominee_media.id, nominee_media.nominee_id, nominee_media.mime_type, nominee_media.size_bytes, nominee_media.created_at
 		FROM nominee_media
@@ -178,5 +178,5 @@ export function findVideoForOwner(user: User, videoId: string): (Video & { nomin
 		JOIN categories ON categories.id = nominees.category_id
 		JOIN awards ON awards.id = categories.award_id
 		WHERE nominee_media.id = ? AND awards.owner_user_id = ?
-	`).get(videoId, user.id) as (Video & { nominee_id: string }) | undefined;
+	`).get(mediaId, user.id) as (NomineeMedia & { nominee_id: string }) | undefined;
 }

@@ -127,7 +127,7 @@ export const actions: Actions = {
 		const formData = await request.formData();
 		const categoryId = String(formData.get("categoryId") ?? "");
 		const name = String(formData.get("name") ?? "");
-		if (formData.get("videoSelected") !== "true")
+		if (formData.get("mediaSelected") !== "true")
 			return fail(400, { message: "Selecciona un video o una imagen para continuar." });
 
 		try {

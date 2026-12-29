@@ -55,16 +55,16 @@ export function up(database: Database.Database): void {
 			UNIQUE (category_id, name)
 		) STRICT;
 
-		CREATE TABLE videos (
+		CREATE TABLE nominee_media (
 			id TEXT PRIMARY KEY,
 			nominee_id TEXT NOT NULL REFERENCES nominees(id) ON DELETE CASCADE,
-			mime_type TEXT NOT NULL CHECK (mime_type IN ('video/mp4', 'video/webm')),
+			mime_type TEXT NOT NULL CHECK (mime_type IN ('video/mp4', 'video/webm', 'image/png', 'image/jpeg', 'image/webp', 'image/avif')),
 			size_bytes INTEGER NOT NULL,
 			created_at INTEGER NOT NULL
 		) STRICT;
-		CREATE INDEX videos_nominee_id_idx ON videos(nominee_id);
+		CREATE INDEX nominee_media_nominee_id_idx ON nominee_media(nominee_id);
 
-		CREATE TABLE video_uploads (
+		CREATE TABLE media_uploads (
 			id TEXT PRIMARY KEY,
 			user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 			nominee_id TEXT NOT NULL REFERENCES nominees(id) ON DELETE CASCADE,
@@ -73,10 +73,10 @@ export function up(database: Database.Database): void {
 			created_at INTEGER NOT NULL,
 			updated_at INTEGER NOT NULL
 		) STRICT;
-		CREATE INDEX video_uploads_updated_at_idx ON video_uploads(updated_at);
+		CREATE INDEX media_uploads_updated_at_idx ON media_uploads(updated_at);
 
-		CREATE TABLE video_upload_chunks (
-			upload_id TEXT NOT NULL REFERENCES video_uploads(id) ON DELETE CASCADE,
+		CREATE TABLE media_upload_chunks (
+			upload_id TEXT NOT NULL REFERENCES media_uploads(id) ON DELETE CASCADE,
 			chunk_index INTEGER NOT NULL,
 			size_bytes INTEGER NOT NULL,
 			PRIMARY KEY (upload_id, chunk_index)

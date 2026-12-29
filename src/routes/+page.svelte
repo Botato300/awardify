@@ -197,7 +197,7 @@
 
 		<p class="pt-4">Award a eliminar: <span class="truncate font-semibold">{awardToDelete?.name}</span></p>
 
-		<p>También se eliminarán sus categorías, nominados y medios.</p>
+		<p>También se eliminarán sus categorías, nominados y archivos.</p>
 		{#if form?.deleteMessage}
 			<p class="alert alert-error" role="alert">{form.deleteMessage}</p>
 		{/if}

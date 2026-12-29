@@ -16,14 +16,14 @@
 	let isSubmitted = $derived(data.hasVoted || form?.submitted === true);
 	let currentStep = $state(0);
 	let selectedNominees = $state<Record<string, string>>({});
-	let activeVideoIndex = $state(0);
-	let activeVideoCategoryIndex = $state(0);
-	let videoDialog = $state<HTMLDialogElement>();
+	let activeNomineeIndex = $state(0);
+	let activeNomineeCategoryIndex = $state(0);
+	let mediaDialog = $state<HTMLDialogElement>();
 	let dialogVideo = $state<HTMLVideoElement>();
 	let stepHeading = $state<HTMLHeadingElement>();
-	let activeVideo = $derived(data.award.categories[activeVideoCategoryIndex]?.nominees[activeVideoIndex]);
+	let activeNominee = $derived(data.award.categories[activeNomineeCategoryIndex]?.nominees[activeNomineeIndex]);
 	let isReviewStep = $derived(currentStep === data.award.categories.length);
-	let reviewVideos = $derived(
+	let reviewMedia = $derived(
 		data.award.categories.flatMap((category, categoryIndex) => {
 			const nomineeIndex = category.nominees.findIndex((nominee) => nominee.id === selectedNominees[category.id]);
 			return nomineeIndex < 0 ? [] : [{ categoryIndex, nomineeIndex }];
@@ -37,7 +37,7 @@
 		window.scrollTo({ top: 0, behavior: "smooth" });
 	}
 
-	async function playActiveVideo(): Promise<void> {
+	async function loadActiveMedia(): Promise<void> {
 		await tick();
 		try {
 			dialogVideo?.load();
@@ -47,42 +47,42 @@
 		}
 	}
 
-	async function openVideo(index: number, categoryIndex = currentStep): Promise<void> {
-		activeVideoIndex = index;
-		activeVideoCategoryIndex = categoryIndex;
-		videoDialog?.showModal();
-		await playActiveVideo();
+	async function openMedia(index: number, categoryIndex = currentStep): Promise<void> {
+		activeNomineeIndex = index;
+		activeNomineeCategoryIndex = categoryIndex;
+		mediaDialog?.showModal();
+		await loadActiveMedia();
 	}
 
-	async function changeVideo(offset: number): Promise<void> {
+	async function changeMedia(offset: number): Promise<void> {
 		if (isReviewStep) {
-			const currentIndex = reviewVideos.findIndex((video) => video.categoryIndex === activeVideoCategoryIndex && video.nomineeIndex === activeVideoIndex);
-			if (currentIndex < 0 || reviewVideos.length < 2) return;
+			const currentIndex = reviewMedia.findIndex((video) => video.categoryIndex === activeNomineeCategoryIndex && video.nomineeIndex === activeNomineeIndex);
+			if (currentIndex < 0 || reviewMedia.length < 2) return;
 
-			const nextVideo = reviewVideos[(currentIndex + offset + reviewVideos.length) % reviewVideos.length];
-			activeVideoCategoryIndex = nextVideo.categoryIndex;
-			activeVideoIndex = nextVideo.nomineeIndex;
-			await playActiveVideo();
+			const nextNominee = reviewMedia[(currentIndex + offset + reviewMedia.length) % reviewMedia.length];
+			activeNomineeCategoryIndex = nextNominee.categoryIndex;
+			activeNomineeIndex = nextNominee.nomineeIndex;
+			await loadActiveMedia();
 			return;
 		}
 
-		const nominees = data.award.categories[activeVideoCategoryIndex]?.nominees ?? [];
-		activeVideoIndex = (activeVideoIndex + offset + nominees.length) % nominees.length;
-		await playActiveVideo();
+		const nominees = data.award.categories[activeNomineeCategoryIndex]?.nominees ?? [];
+		activeNomineeIndex = (activeNomineeIndex + offset + nominees.length) % nominees.length;
+		await loadActiveMedia();
 	}
 
-	function closeVideoDialog(): void {
+	function closeMediaDialog(): void {
 		dialogVideo?.pause();
 	}
 
 	async function selectActiveNominee(): Promise<void> {
-		const category = data.award.categories[activeVideoCategoryIndex];
-		if (!category || !activeVideo) return;
+		const category = data.award.categories[activeNomineeCategoryIndex];
+		if (!category || !activeNominee) return;
 
-		selectedNominees[category.id] = activeVideo.id;
-		videoDialog?.close();
+		selectedNominees[category.id] = activeNominee.id;
+		mediaDialog?.close();
 		await tick();
-		document.getElementById(`nominee-${category.id}-${activeVideo.id}`)?.scrollIntoView({
+		document.getElementById(`nominee-${category.id}-${activeNominee.id}`)?.scrollIntoView({
 			behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
 			block: "center",
 		});
@@ -143,32 +143,32 @@
 									class={`nominee-card transition-colors ${selectedNominees[category.id] === nominee.id ? "is-selected" : "is-unselected"}`}
 								>
 									<div class="nominee-media">
-										{#if nominee.videos[0]}
-											{#if nominee.videos[0].mime_type.startsWith("image/")}<img
+										{#if nominee.media[0]}
+											{#if nominee.media[0].mime_type.startsWith("image/")}<img
 													width="264"
 													height="148"
-													class="nominee-video object-cover"
-													src={`/media/${nominee.videos[0].id}`}
+													class="nominee-media object-cover"
+													src={`/media/${nominee.media[0].id}`}
 													alt=""
 													aria-hidden="true"
 												/>{:else}
-												<video width="264" height="148" class="nominee-video" preload="metadata" muted playsinline aria-hidden="true">
-													<source src={`/media/${nominee.videos[0].id}`} type={nominee.videos[0].mime_type} />
+												<video width="264" height="148" class="nominee-media" preload="metadata" muted playsinline aria-hidden="true">
+													<source src={`/media/${nominee.media[0].id}`} type={nominee.media[0].mime_type} />
 												</video>
 											{/if}
-											<div class="video-overlay">
+											<div class="media-overlay">
 												<button
 													class="play-button"
 													type="button"
-														aria-label={`${nominee.videos[0].mime_type.startsWith("image/") ? "Ver imagen" : "Ver video"} de ${nominee.name}`}
-													onclick={() => openVideo(nomineeIndex)}
+														aria-label={`${nominee.media[0].mime_type.startsWith("image/") ? "Ver imagen" : "Ver video"} de ${nominee.name}`}
+													onclick={() => openMedia(nomineeIndex)}
 												>
 													<PlayIcon size="1rem" weight="fill" aria-hidden="true" />
-														{nominee.videos[0].mime_type.startsWith("image/") ? "Ver imagen" : "Ver video"}
+														{nominee.media[0].mime_type.startsWith("image/") ? "Ver imagen" : "Ver video"}
 												</button>
 											</div>
 										{:else}
-											<div class="flex size-full items-center justify-center text-sm text-base-content/60">Sin medio</div>
+											<div class="flex size-full items-center justify-center text-sm text-base-content/60">Sin archivo</div>
 										{/if}
 									</div>
 									<label class="nominee-choice">
@@ -226,12 +226,12 @@
 							<input type="hidden" name={`vote:${category.id}`} value={selectedNominees[category.id]} />
 							<article class="review-card">
 								<div class="nominee-media">
-									{#if nominee?.videos[0]}
-										{#if nominee.videos[0].mime_type.startsWith("image/")}<img
+									{#if nominee?.media[0]}
+										{#if nominee.media[0].mime_type.startsWith("image/")}<img
 												width="264"
 												height="148"
 												class="block aspect-video w-full max-w-full object-contain bg-gray-950"
-												src={`/media/${nominee.videos[0].id}`}
+												src={`/media/${nominee.media[0].id}`}
 												alt=""
 												aria-hidden="true"
 											/>{:else}
@@ -244,22 +244,22 @@
 												playsinline
 												aria-hidden="true"
 											>
-												<source src={`/media/${nominee.videos[0].id}`} type={nominee.videos[0].mime_type} />
+												<source src={`/media/${nominee.media[0].id}`} type={nominee.media[0].mime_type} />
 											</video>
 										{/if}
-										<div class="video-overlay">
+										<div class="media-overlay">
 											<button
 												class="play-button"
 												type="button"
-													aria-label={`${nominee.videos[0].mime_type.startsWith("image/") ? "Ver imagen" : "Ver video"} de ${nominee.name}`}
-												onclick={() => openVideo(nomineeIndex, categoryIndex)}
+													aria-label={`${nominee.media[0].mime_type.startsWith("image/") ? "Ver imagen" : "Ver video"} de ${nominee.name}`}
+												onclick={() => openMedia(nomineeIndex, categoryIndex)}
 											>
 												<PlayIcon size="1rem" weight="fill" aria-hidden="true" />
-													{nominee.videos[0].mime_type.startsWith("image/") ? "Ver imagen" : "Ver video"}
+													{nominee.media[0].mime_type.startsWith("image/") ? "Ver imagen" : "Ver video"}
 											</button>
 										</div>
 									{:else}
-										<div class="flex aspect-video items-center justify-center text-sm text-base-content/60">Sin medio</div>
+										<div class="flex aspect-video items-center justify-center text-sm text-base-content/60">Sin archivo</div>
 									{/if}
 								</div>
 								<div class="p-3">
@@ -281,26 +281,26 @@
 	<FallingParticles count={40} />
 </section>
 
-<dialog bind:this={videoDialog} class="modal vote-modal" aria-labelledby="nominee-video-title" onclose={closeVideoDialog}>
-	{#if activeVideo}
+<dialog bind:this={mediaDialog} class="modal vote-modal" aria-labelledby="nominee-media-title" onclose={closeMediaDialog}>
+	{#if activeNominee}
 		<div class="modal-box vote-modal-box">
 			<div class="mb-4 flex items-start justify-between gap-3">
 				<div class="min-w-0">
 					<p class="truncate text-sm font-extrabold uppercase text-(--color-primary)">
-						{data.award.categories[activeVideoCategoryIndex].name}
+						{data.award.categories[activeNomineeCategoryIndex].name}
 					</p>
-					<h2 id="nominee-video-title" class="mt-1 uppercase truncate text-xl font-bold text-(--color-text)">
-						{activeVideo.name}
+					<h2 id="nominee-media-title" class="mt-1 uppercase truncate text-xl font-bold text-(--color-text)">
+						{activeNominee.name}
 					</h2>
 				</div>
-				<button class="vote-button vote-button-secondary" type="button" onclick={() => videoDialog?.close()} aria-label="Cerrar video">
+				<button class="vote-button vote-button-secondary" type="button" onclick={() => mediaDialog?.close()} aria-label="Cerrar video">
 					<XIcon size="1.1rem" aria-hidden="true" />
 				</button>
 			</div>
-			<div class="video-dialog-frame">
-				{#key activeVideo.id}
-					{#if activeVideo.videos[0]?.mime_type.startsWith("image/")}
-						<img class="size-full object-contain" src={`/media/${activeVideo.videos[0].id}`} alt={`Imagen de ${activeVideo.name}`} />
+			<div class="media-dialog-frame">
+				{#key activeNominee.id}
+					{#if activeNominee.media[0]?.mime_type.startsWith("image/")}
+						<img class="size-full object-contain" src={`/media/${activeNominee.media[0].id}`} alt={`Imagen de ${activeNominee.name}`} />
 					{:else}<video
 							bind:this={dialogVideo}
 							width="1280"
@@ -311,19 +311,19 @@
 							disablepictureinpicture
 							playsinline
 						>
-							{#each activeVideo.videos as video (video.id)}
+							{#each activeNominee.media as video (video.id)}
 								<source src={`/media/${video.id}`} type={video.mime_type} />
 							{/each}
 							Tu navegador no puede reproducir este video.
 						</video>{/if}
 				{/key}
 			</div>
-			<div class="modal-action video-navigation">
+			<div class="modal-action media-navigation">
 				<button
 					class="vote-button vote-button-outline"
 					type="button"
-					onclick={() => changeVideo(-1)}
-					disabled={(isReviewStep ? reviewVideos.length : data.award.categories[activeVideoCategoryIndex].nominees.length) < 2}
+					onclick={() => changeMedia(-1)}
+					disabled={(isReviewStep ? reviewMedia.length : data.award.categories[activeNomineeCategoryIndex].nominees.length) < 2}
 				>
 					<CaretLeftIcon size="1rem" aria-hidden="true" />
 					Anterior
@@ -334,8 +334,8 @@
 				<button
 					class="vote-button vote-button-outline"
 					type="button"
-					onclick={() => changeVideo(1)}
-					disabled={(isReviewStep ? reviewVideos.length : data.award.categories[activeVideoCategoryIndex].nominees.length) < 2}
+					onclick={() => changeMedia(1)}
+					disabled={(isReviewStep ? reviewMedia.length : data.award.categories[activeNomineeCategoryIndex].nominees.length) < 2}
 				>
 					Siguiente
 					<CaretRightIcon size="1rem" aria-hidden="true" />
@@ -502,14 +502,14 @@
 		user-select: none;
 		background: #030607;
 	}
-	.nominee-video {
+	.nominee-media {
 		display: block;
 		width: 100%;
 		aspect-ratio: 16 / 9;
 		object-fit: contain;
 		background: #030607;
 	}
-	.video-overlay {
+	.media-overlay {
 		position: absolute;
 		inset: 0;
 		display: grid;
@@ -696,7 +696,7 @@
 		background: #0a1112;
 		color: var(--color-text);
 	}
-	.video-dialog-frame {
+	.media-dialog-frame {
 		width: 100%;
 		max-height: 72vh;
 		overflow: hidden;
@@ -717,14 +717,14 @@
 		background: rgb(244 162 97 / 14%);
 		color: var(--color-text);
 	}
-	.video-navigation {
+	.media-navigation {
 		display: flex;
 		flex-wrap: nowrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.5rem;
 	}
-	.video-navigation .vote-button {
+	.media-navigation .vote-button {
 		min-width: 0;
 		padding-inline: 0.65rem;
 		white-space: nowrap;
@@ -773,15 +773,15 @@
 			width: 96vw;
 			padding: 1rem;
 		}
-		.video-navigation {
+		.media-navigation {
 			gap: 0.35rem;
 		}
-		.video-navigation .vote-button {
+		.media-navigation .vote-button {
 			min-height: 2.4rem;
 			padding-inline: 0.45rem;
 			font-size: 0.65rem;
 		}
-		.video-dialog-frame {
+		.media-dialog-frame {
 			max-height: 60vh;
 		}
 	}

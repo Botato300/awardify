@@ -2,11 +2,11 @@
 	import { enhance, type SubmitFunction } from "$app/forms";
 
 	import PlusIcon from "phosphor-svelte/lib/PlusIcon";
-	import NomineeVideoField from "./NomineeVideoField.svelte";
+	import NomineeMediaField from "./NomineeMediaField.svelte";
 
 	import type { Nominee } from "#/models/award.ts";
 
-	import { MAX_IMAGE_SIZE, MAX_VIDEO_SIZE } from "#/services/video-upload-limits.ts";
+	import { MAX_IMAGE_SIZE, MAX_VIDEO_SIZE } from "#/services/upload-limits.ts";
 
 	let {
 		category,
@@ -18,7 +18,7 @@
 
 	let dialog: HTMLDialogElement;
 	let nomineeName = $state("");
-	let selectedVideo = $state<File | null>(null);
+	let selectedFile = $state<File | null>(null);
 	let message = $state("");
 
 	function openDialog(): void {
@@ -28,12 +28,12 @@
 
 	function resetForm(): void {
 		nomineeName = "";
-		selectedVideo = null;
+		selectedFile = null;
 		message = "";
 	}
 
 	const enhanceNomineeCreation: SubmitFunction = ({ formData, cancel }) => {
-		const video = selectedVideo;
+		const video = selectedFile;
 		if (!video) {
 			message = "Selecciona un video o una imagen para continuar.";
 			cancel();
@@ -80,7 +80,7 @@
 
 		<form method="POST" action="?/createNominee" enctype="multipart/form-data" use:enhance={enhanceNomineeCreation} class="mt-4 flex flex-col gap-4">
 			<input type="hidden" name="categoryId" value={category.id} />
-			<input type="hidden" name="videoSelected" value={selectedVideo ? "true" : "false"} />
+			<input type="hidden" name="mediaSelected" value={selectedFile ? "true" : "false"} />
 			<label class="form-control w-full">
 				<span class="block mb-1">Nombre del nominado</span>
 				<input
@@ -93,10 +93,10 @@
 					maxlength="100"
 				/>
 			</label>
-			<NomineeVideoField bind:selectedVideo />
+			<NomineeMediaField bind:selectedFile />
 			<div class="modal-action flex-wrap">
 				<button class="btn" type="button" onclick={() => dialog.close()}>Cancelar</button>
-				<button class="btn btn-primary" type="submit" disabled={!nomineeName.trim() || !selectedVideo || selectedVideo.size > (selectedVideo.type.startsWith("image/") ? MAX_IMAGE_SIZE : MAX_VIDEO_SIZE)}>
+				<button class="btn btn-primary" type="submit" disabled={!nomineeName.trim() || !selectedFile || selectedFile.size > (selectedFile.type.startsWith("image/") ? MAX_IMAGE_SIZE : MAX_VIDEO_SIZE)}>
 					Crear nominado
 				</button>
 			</div>

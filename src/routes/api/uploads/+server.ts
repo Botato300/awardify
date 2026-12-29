@@ -1,5 +1,5 @@
 import type { RequestHandler } from "./$types";
-import { createVideoUpload, UploadError } from "#/services/video-uploads.server.ts";
+import { createMediaUpload, UploadError } from "#/services/media-uploads.server.ts";
 
 export const POST: RequestHandler = async ({ locals, request }) => {
 	const user = locals.user!;
@@ -16,17 +16,17 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 
 	const uploadInput = input as { nomineeId?: unknown; fileSize?: unknown };
 	if (typeof uploadInput.nomineeId !== "string" || typeof uploadInput.fileSize !== "number")
-		return Response.json({ message: "Faltan datos del video." }, { status: 400 });
+		return Response.json({ message: "Faltan datos del archivo." }, { status: 400 });
 
 	try {
-		const upload = await createVideoUpload(user.id, uploadInput.nomineeId, uploadInput.fileSize);
+		const upload = await createMediaUpload(user.id, uploadInput.nomineeId, uploadInput.fileSize);
 
 		return Response.json(upload, { status: 201 });
 	} catch (error) {
 		if (error instanceof UploadError)
 			return Response.json({ message: error.message }, { status: error.status });
 
-		console.error("Video upload creation failed:", error);
+		console.error("Media upload creation failed:", error);
 
 		return Response.json({ message: "No se pudo iniciar la subida. Intenta de nuevo." }, { status: 500 });
 	}
